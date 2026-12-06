@@ -35,8 +35,6 @@ Since this is my second hardware project, I wanted to build something a bit more
 
 And yeah, I'm also trying to get that 3D printer prize lol. HalfLife gives me a reason to actually design, build and document my projects instead of leaving them as ideas.
 
-The full build log is in [JOURNAL.md](JOURNAL.md).
-
 ## The Schematic
 
 The schematic was made in KiCad and shows how all the components are connected to the XIAO ESP32-C3.
@@ -185,13 +183,10 @@ Starbie/
 ├── pcb/              # KiCad project, schematic and PCB
 ├── output files/     # fabrication outputs (Starbie.zip)
 ├── assets/           # README images
-├── BOM.csv           # bill of materials
-└── JOURNAL.md        # devlog, synced from HalfLife
+└── BOM.csv           # bill of materials
 ```
 
 ## What I Learned
-
-From the journal:
 
 - Importing custom symbols and footprints into KiCad, and assigning footprints to symbols
 - Getting the schematic into the PCB editor (through the project manager) and fixing DRC errors like overlapping edge cuts
