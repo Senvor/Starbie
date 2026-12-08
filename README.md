@@ -167,6 +167,7 @@ Also in [BOM.csv](BOM.csv). Grouped by supplier. Subtotals exclude shipping. Sta
 | StacksKB shipping (Standard) | 1 | stackskb | $1.52 | $1.52 | |
 | Other shipping (Hubtronics + Robu) | 1 | | | $2.38 | |
 | **Grand total** | | | | **$40.45** | |
+
 ## Tech Stack
 
 - **KiCad** - schematic and PCB design
@@ -184,7 +185,9 @@ Starbie/
 ├── pcb/              # KiCad project, schematic and PCB
 ├── output files/     # fabrication outputs (Starbie.zip)
 ├── assets/           # README images
-└── BOM.csv           # bill of materials
+├── BOM.csv           # bill of materials
+├── journal.md        # build journal
+└── LICENSE
 ```
 
 ## What I Learned
