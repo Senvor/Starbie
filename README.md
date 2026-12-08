@@ -134,6 +134,7 @@ Press **Button 2** to see Starbie's JOY, ENERGY and FULL bars with their numbers
 The firmware is one file, `Starbie.ino`.
 
 1. Open `Starbie.ino` in the [Arduino IDE](https://www.arduino.cc/en/software) with ESP32 board support installed, and pick the **Seeed XIAO ESP32-C3** board.
+   Also set **Tools > USB CDC On Boot** to **Enabled**, since the green and blue LED pins (D6, D7) are also the serial pins.
 2. Install these libraries from **Sketch > Include Library > Manage Libraries** (click **Install All** when it asks about dependencies):
    - Adafruit GFX Library
    - Adafruit SSD1306
@@ -158,7 +159,7 @@ Also in [BOM.csv](BOM.csv). Grouped by supplier. Subtotals exclude shipping. Sta
 | **Hubtronics subtotal** | | | | **$11.43** | |
 | 330Ω, 1/8W resistor (pack of 42) | 1 | robu | $0.11 | $0.11 | https://robu.in/product/330-ohm-1-8w-through-hole-resistor-pack-of-5000/ |
 | DHT11 temperature and humidity sensor | 1 | robu | $1.57 | $1.57 | https://robu.in/product/dht-11-digital-temperature-and-humidity-sensor/ |
-| Custom Starbie PCB | 1 | robu | $20.05 | $20.05 | https://robu.in/ |
+| Custom Starbie PCB | 1 | robu | $20.05 | $20.05 | https://robu.in/product/online-pcb-manufacturing-service/ |
 | **Robu subtotal** | | | | **$21.73** | |
 | Numpad+ keycaps, Black Gradient | 1 | stackskb | $1.17 | $1.17 | https://stackskb.com/store/numpad-keycaps |
 | Gateron KS-3X1 Milky Yellow Pro 5-pin switches (pack of 10) | 1 | stackskb | $2.22 | $2.22 | https://stackskb.com/store/gateron-ks-3x1p-pro-yellows/ |

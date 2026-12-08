@@ -647,10 +647,10 @@ void setup() {
   pinMode(LED_BLUE_PIN, OUTPUT);
 
   setRgbLed(false, false, false); // Start with LED off
-    Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-    setUpButton(buttonOne);
-    setUpButton(buttonTwo);
-    loadPet();
+  Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+  setUpButton(buttonOne);
+  setUpButton(buttonTwo);
+  loadPet();
 
   if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS)) {
     Serial.println("OLED not found. Check power, GND, SDA, SCL, and address.");
