@@ -45,3 +45,17 @@ I started by installing all the essential libraries and stuff, then after instal
 **1h 20m** · [Timelapse](https://lookout.hackclub.com/api/media/054f3b15-5aa9-4dfa-a794-9c4e95307e9e/video.mp4)
 
 I started by replacing the old RGB LED symbol in my schematic with a new one that's actually available on the market. Then I opened the project manager since I had to update the PCB too, which took some time because my PC is a literal potato. After that, I opened JLCPCB to update my project files, but it looks like you have to contact support to get the option to replace a file. So I reached out and chatted a little bit with support.
+
+# Build Journal
+
+## Day 1 (PCB Arrived)
+
+**1h**
+
+<img src="assets/pcb-arrived.jpg" alt="Starbie PCB with the XIAO ESP32-C3, MPU-6050 and LED fitted on pin headers" width="500" />
+
+Finally, the PCBs arrived! The delivery was a whole mess since the courier dropped them at the wrong place first, but they finally made it to my house.
+
+I assembled the board with the pin headers and plugged it in, but nothing happened. That's kinda expected for now though, because I haven't flashed the firmware yet and some parts still haven't arrived, mainly the 330 ohm resistors and the DHT11 sensor.
+
+Once they show up, I'll solder everything in, push the code and test if everything works properly. I can't fully lock in on the project right now since I have a lot of school notes pending 😭, but I'll get back to it as soon as the parts arrive.
