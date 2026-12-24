@@ -8,6 +8,8 @@ A star-shaped PCB pet you tilt, shake and feed, with an OLED face, a mood LED an
 
 ![Hackatime](https://hackatime.hackclub.com/api/v1/badge/U0B4TE3MN1G/Senvor/Starbie)
 
+**[Website](https://senvor.dev/projects/starbie/)**
+
 <img src="assets/render.png" alt="Starbie 3D render with all parts mounted" width="800" />
 
 </div>
