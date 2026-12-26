@@ -264,9 +264,12 @@ function unlinked(message) {
   if (!link) return; clearInterval(link.timer); link = null; $('bluetooth').hidden = $('usb').hidden = false; $('disconnect').hidden = true;
   $('wifiFields').disabled = true; $('wifiStatus').textContent = 'Connect by USB to set this up.'; $('status').textContent = message;
 }
+// Inside another page's frame the browser blocks both, so open the real page instead.
+const framed = () => window.top !== window.self && !!window.open('https://starbie.senvor.dev/', '_blank');
 const encode = text => new TextEncoder().encode(text);
 
 $('bluetooth').onclick = async () => {
+  if (framed()) return;
   if (!navigator.bluetooth) { $('status').textContent = "This browser can't use Bluetooth. Try Chrome on Android, or Chrome or Edge on a computer."; return; }
   try {
     const device = await navigator.bluetooth.requestDevice({filters: [{services: [SERVICE]}]});
@@ -284,6 +287,7 @@ $('bluetooth').onclick = async () => {
 };
 
 $('usb').onclick = async () => {
+  if (framed()) return;
   if (!navigator.serial) { $('status').textContent = "This browser can't use USB. Try Chrome or Edge on a computer."; return; }
   try {
     const port = await navigator.serial.requestPort({filters: [{usbVendorId: 0x303a}]});
