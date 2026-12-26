@@ -103,7 +103,8 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin-top:20px}.row p{margin:0;width:100%;text-align:center;font-weight:700}
 .row .plain{border-color:var(--silk);background:none}.row .plain:hover{background:var(--raised)}.row.wait .plain{opacity:.5;cursor:wait}
 .row .round,.row .round:hover{background:#221b05;border-color:#221b05}.row .round{font-size:1.5rem;line-height:1;padding:8px 14px}
-.news{list-style:none;padding:0;margin:0;display:grid;gap:8px}.news li{background:var(--raised);border-radius:8px;padding:8px 14px;display:flex;justify-content:space-between;gap:12px}.news time{color:var(--dim)}
+.news{list-style:none;padding:0;margin:0;display:grid;gap:8px}.newshead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.newshead h2{margin:0}.newshead .plain{border-color:var(--silk)}.newshead .plain:hover{background:var(--raised)}
+.news.all{max-height:420px;overflow:auto;padding-right:6px}.news time{white-space:nowrap}.news li{background:var(--raised);border-radius:8px;padding:8px 14px;display:flex;justify-content:space-between;gap:12px}.news time{color:var(--dim)}
 .visit footer{margin-top:48px;text-align:center;color:var(--dim);font-size:.95rem}.visit footer p{margin:0 auto}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -147,7 +148,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 <div class="visitor">
   <div class="row" id="lines"><p>Say something on its screen</p><button class="plain" type="button" data-line="hi">Hi!</button><button class="plain more" type="button" data-line="gm" hidden>Good morning</button><button class="plain more" type="button" data-line="gn" hidden>Good night</button><button class="plain more" type="button" data-line="cute" hidden>You're so cute</button></div>
   <div class="row"><p>Send a reaction to everyone here</p><button class="plain round" type="button" data-react="0" aria-label="Heart">❤️</button><button class="plain round" type="button" data-react="1" aria-label="Star">⭐</button><button class="plain round" type="button" data-react="2" aria-label="Laughing">😂</button></div>
-  <section><h2>Just now</h2><ul class="news" id="news"><li>Nothing yet. Be the first to play with it!</li></ul></section>
+  <section><div class="newshead"><h2 id="newsTitle">Starbie's diary</h2><button class="plain" type="button" id="all" aria-expanded="false" hidden>See all</button></div><ul class="news" id="news"><li>Nothing yet. Be the first to play with it!</li></ul></section>
 </div>
 
 <form class="say" id="say"><div><label for="words">Make it say something</label><input id="words" maxlength="20" placeholder="hello frens" autocomplete="off"></div><button class="plain" id="sayButton">Say it</button></form>
@@ -441,10 +442,11 @@ function openOnline() {
   socket.onmessage = e => {
     const joined = new Uint8Array(rest.length + e.data.byteLength); joined.set(rest); joined.set(new Uint8Array(e.data), rest.length);
     rest = readPackets(joined, (type, body) => {
-      if (type >> 4 === 2 && body[1] === 0) { online.wait = 3000; socket.send(packet(0x82, [0, 1, ...['state', 'do', 'here', 'react'].flatMap(t => [...field(topic(t)), 0])])); setTimeout(sayHere, 300); ping = setInterval(() => socket.send(packet(0xc0, [])), 30000); }
+      if (type >> 4 === 2 && body[1] === 0) { online.wait = 3000; socket.send(packet(0x82, [0, 1, ...['state', 'do', 'here', 'react', 'log'].flatMap(t => [...field(topic(t)), 0])])); setTimeout(sayHere, 300); setTimeout(() => { logReady = true; }, 4000); ping = setInterval(() => socket.send(packet(0xc0, [])), 30000); }
       else if (type >> 4 === 3) {
-        const end = 2 + (body[0] << 8 | body[1]), from = new TextDecoder().decode(body.subarray(2, end)).split('/').pop(), text = body.length - end > 400 ? '' : new TextDecoder().decode(body.subarray(end));
+        const end = 2 + (body[0] << 8 | body[1]), from = new TextDecoder().decode(body.subarray(2, end)).split('/').pop(), text = body.length - end > (from === 'log' ? 20000 : 400) ? '' : new TextDecoder().decode(body.subarray(end));
         if (from === 'state') { try { heardOnline(JSON.parse(text), type & 1); } catch (error) { /* not from a Starbie */ } }
+        else if (from === 'log') { try { mergeLog(JSON.parse(text)); } catch (error) { /* not a history */ } }
         else if (!(type & 1)) heardVisitor(from, text);
       }
     });
@@ -457,7 +459,7 @@ function heardOnline(state, old) {
   if (old) { if (!link) pet = {...pet, ...cleanState(state)}; return; }
   online.seen = Date.now(); online.live = true;
   if (!link) meetOnline();
-  if (link && link.kind === 'online') { const before = pet.mood, level = pet.level; pet = {...pet, ...cleanState(state)}; link.seen = Date.now(); if (online.met && pet.level > level) { report(`Starbie reached level ${pet.level}!`); for (let i = 0; i < 14; i++) setTimeout(() => float(['⭐', '🎉'][i % 2]), i * 90); } online.met = true; if (pet.mood === 'flying' && before !== 'flying' && !act) start('shake'); show(); }
+  if (link && link.kind === 'online') { const before = pet.mood, level = pet.level; pet = {...pet, ...cleanState(state)}; link.seen = Date.now(); if (online.met && pet.level > level) { report('level ' + pet.level, false); for (let i = 0; i < 14; i++) setTimeout(() => float(['⭐', '🎉'][i % 2]), i * 90); } online.met = true; if (pet.mood === 'flying' && before !== 'flying' && !act) start('shake'); show(); }
 }
 // ---------- Everybody else who is visiting ----------
 // Visitors only send words from these lists, and anything else is ignored.
@@ -471,15 +473,39 @@ const REACTIONS = ['❤️', '⭐', '😂'];
 const me = petId ? Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join('') : '';
 const crowd = new Map(), news = [];
 let mine = {text: '', at: 0}, heardDoAt = 0, replyTimer = 0, reactedAt = 0;
-function publish(name, text) { if (online.socket && online.socket.readyState === 1) online.socket.send(packet(0x30, [...field(topic(name)), ...encode(text)])); }
+function publish(name, text, keep) { if (online.socket && online.socket.readyState === 1) online.socket.send(packet(keep ? 0x31 : 0x30, [...field(topic(name)), ...encode(text)])); }
 function sayHere() { publish('here', me); }
 function countCrowd() { for (const [id, at] of crowd) if (Date.now() - at > 50000) crowd.delete(id); const n = Math.max(1, crowd.size); $('crowd').textContent = n > 99 ? 'More than 99 people are here' : n === 1 ? "You're the only one here right now" : `${n} people are here`; }
 function float(emoji) {
   const box = document.querySelector('.screen'); if (box.querySelectorAll('.float').length > 20 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const bit = document.createElement('span'); bit.className = 'float'; bit.textContent = emoji; bit.style.left = 5 + Math.random() * 85 + '%'; bit.style.setProperty('--drift', Math.random() * 80 - 40 + 'px'); bit.style.setProperty('--spin', Math.random() * 60 - 30 + 'deg'); box.append(bit); setTimeout(() => bit.remove(), 2400);
 }
-function report(text) { news.unshift({text, at: Date.now()}); news.length = Math.min(news.length, 5); showNews(); }
-function showNews() { if (!news.length) return; $('news').replaceChildren(...news.map(({text, at}) => { const item = document.createElement('li'), when = document.createElement('time'), minutes = Math.floor((Date.now() - at) / 60000); item.textContent = text; when.textContent = minutes ? minutes + ' min ago' : 'now'; item.append(when); return item; })); }
+// What happened, newest first: {t: seconds, w: 'feed' or 'say hello' or 'level 5', me}. The
+// message server keeps one shared copy, which whoever did something last brings up to date.
+const LOG_SIZE = 100;
+let logReady = false, showAll = false;
+function describe({w, me}) {
+  if (/^level \d{1,4}$/.test(w)) return `Starbie reached ${w}!`;
+  const who = me ? 'You ' : 'Someone '; if (Object.hasOwn(NEWS, w)) return who + NEWS[w];
+  const words = w.startsWith('say ') ? plain(w.slice(4)) : ''; return words && friendly(words) ? `${who}wrote “${words}”` : '';
+}
+function addNews(entry) {
+  const twin = news.find(n => n.w === entry.w && (Math.abs(n.t - entry.t) < 4 || entry.w.startsWith('level '))); if (twin) { twin.me = twin.me || entry.me; return; }
+  news.push(entry); news.sort((a, b) => b.t - a.t); news.length = Math.min(news.length, LOG_SIZE);
+}
+function report(w, me) { addNews({t: Math.floor(Date.now() / 1000), w, me}); showNews(); if (me && logReady) publish('log', JSON.stringify(news.map(({t, w}) => ({t, w}))), true); }
+function mergeLog(list) {
+  if (!Array.isArray(list)) return; const now = Date.now() / 1000;
+  for (const n of list.slice(0, LOG_SIZE)) if (n && typeof n.w === 'string' && n.w.length < 26 && Number.isFinite(n.t) && n.t > 1.7e9 && n.t < now + 120 && describe(n)) addNews({t: Math.floor(n.t), w: n.w, me: false});
+  showNews();
+}
+function ago(t) { const minutes = Math.floor((Date.now() / 1000 - t) / 60); return minutes < 1 ? 'now' : minutes < 60 ? minutes + ' min ago' : minutes < 1440 ? Math.floor(minutes / 60) + ' h ago' : new Date(t * 1000).toLocaleDateString(undefined, {day: 'numeric', month: 'short'}); }
+function showNews() {
+  if (!news.length) return; const more = news.length > 5; if (!more) showAll = false;
+  $('all').hidden = !more; $('all').textContent = showAll ? 'Show less' : `See all (${news.length})`; $('all').setAttribute('aria-expanded', showAll); $('news').classList.toggle('all', showAll);
+  $('news').replaceChildren(...news.slice(0, showAll ? LOG_SIZE : 5).map(n => { const item = document.createElement('li'), when = document.createElement('time'); item.textContent = describe(n); when.textContent = ago(n.t); when.dateTime = new Date(n.t * 1000).toISOString(); item.append(when); return item; }));
+}
+$('all').onclick = () => { showAll = !showAll; showNews(); $('news').scrollTop = 0; };
 function heardVisitor(from, text) {
   if (from === 'here' && /^[0-9a-f]{8}$/.test(text)) {
     const isNew = !crowd.has(text); if (isNew && crowd.size > 150) return; crowd.set(text, Date.now()); countCrowd();
@@ -487,9 +513,9 @@ function heardVisitor(from, text) {
   } else if (from === 'react' && /^[0-2]$/.test(text)) float(REACTIONS[text]);
   else if (from === 'do' && text.startsWith('say ') && online.live && Date.now() - heardDoAt > 3900) {
     const words = plain(text.slice(4)); if (!words || text.length > 24 || !friendly(words)) return;
-    heardDoAt = Date.now(); const byMe = mine.text === text && Date.now() - mine.at < 5000; report(`${byMe ? 'You' : 'Someone'} wrote “${words}”`); if (!byMe) { bubble = words; bubbleEnd = performance.now() + 8000; }
+    heardDoAt = Date.now(); const byMe = mine.text === text && Date.now() - mine.at < 5000; report('say ' + words, byMe); if (!byMe) { bubble = words; bubbleEnd = performance.now() + 8000; }
   } else if (from === 'do' && Object.hasOwn(NEWS, text) && online.live && Date.now() - heardDoAt > 3900) {
-    heardDoAt = Date.now(); const byMe = mine.text === text && Date.now() - mine.at < 5000; mine.at = 0; report((byMe ? 'You ' : 'Someone ') + NEWS[text]);
+    heardDoAt = Date.now(); const byMe = mine.text === text && Date.now() - mine.at < 5000; mine.at = 0; report(text, byMe);
     if (!byMe) { if (LINES[text]) { bubble = LINES[text]; bubbleEnd = performance.now() + 5000; } else if (!act) start(text); }
   }
 }
