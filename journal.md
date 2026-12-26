@@ -98,23 +98,23 @@ Next I'll touch up the SCL joint on the MPU6050 since it looks a bit weak, and s
 
 I put the real Starbie code back on the board and the pet finally showed up on the screen! After that I got the two switches on, and the menu opened too. Only problem, everything was upside down, because the OLED sits with its pins at the bottom.
 
-<img src="assets/day2-menu.png" alt="The tilt menu showing upside down on the OLED" width="500" />
+<img src="assets/day2-menu.webp" alt="The tilt menu showing upside down on the OLED" width="500" />
 
 The back is not the prettiest, but it works. Also yes, it still says Half-Life on it.
 
-<img src="assets/day2-back.png" alt="The back of the Starbie PCB" width="500" />
+<img src="assets/day2-back.webp" alt="The back of the Starbie PCB" width="500" />
 
 The 330 ohm resistors still aren't here, so I just put 10k ones in the holes for now. My multimeter showed 9.91k, so they're fine. The RGB LED lit up green on the first try.
 
 Then I used Claude to help me make the code way better. Starbie got a new face that blinks, a game called Star Catch where you tilt to catch falling stars, levels, a settings page, and tap and hold controls so the two buttons can do a lot more. The screen is the right way up now too.
 
-<img src="assets/day2-new-face.png" alt="Starbie with its new face on the screen" width="500" />
+<img src="assets/day2-new-face.webp" alt="Starbie with its new face on the screen" width="500" />
 
 But the tilt didn't work at all, the game just said "NO TILT SENSOR". I thought I had put the MPU6050 in the wrong way, but the soldering was fine. Turns out my "MPU6050" isn't really an MPU6050. Its chip ID is 0x70, which is an MPU6500, and the library refuses to talk to it. So I removed the library and now the code reads the chip directly. After that it worked, and my high score is 47.
 
 The feed animation didn't make any sense, it was just a jump with no food, so now a cookie drops in and Starbie eats it bite by bite. Play, pet and nap got their own animations too. Then I wanted real physics, so now Starbie rolls around when you tilt it, clashes into the walls when you shake it, and has a toy ball on the home screen. If you bonk it 10 times it gets angry and stomps around.
 
-<img src="assets/day2-sleepy.png" alt="Starbie feeling sleepy next to its toy ball" width="500" />
+<img src="assets/day2-sleepy.webp" alt="Starbie feeling sleepy next to its toy ball" width="500" />
 
 The LED only shows green right now, even when Starbie is sleepy and it should be blue. The LED and its resistors aren't soldered yet, they're just sitting in the holes, so it's probably loose pins again.
 
