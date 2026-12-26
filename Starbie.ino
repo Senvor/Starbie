@@ -117,7 +117,7 @@ const int GAME_ENERGY_COST = -5;
 const uint32_t NEEDS_INTERVAL_MS = 5UL * 60UL * 1000UL;
 
 // --- Your pet's bitmap and animation -------------------------------------
-// This is a simplified 32 by 32, one-bit version of the supplied character.
+// This is a 32 by 32, one-bit drawing of Starbie.
 // You can replace it with your own art later; keep these size values matched
 // to the sprite array you paste in.
 const int PET_SPRITE_WIDTH = 32;
@@ -134,40 +134,40 @@ const uint16_t HEARTS_DURATION_MS = 1600;
 const uint16_t PLAY_LAP_MS = 800;
 const uint8_t PLAY_LAP_COUNT = 2;
 
-// Each byte stores eight pixels, left to right. This sparse outline keeps the
-// supplied creature readable on a tiny, one-bit OLED: head, eye, legs, tail,
-// and a small flower-like ear accent all stay separate instead of becoming a blob.
+// Each byte stores eight pixels, left to right. This is only the body, the ear
+// and the flower. The eyes, mouth and feet are drawn by drawPetFace() and
+// drawPetFeet() further down, so that Starbie can blink, smile and walk.
 const uint8_t PROGMEM PET_SPRITE[] = {
   0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00,
-  0x00, 0x70, 0x0a, 0x00,
-  0x00, 0xf8, 0x1f, 0x00,
-  0x00, 0x8c, 0x3f, 0x80,
-  0x00, 0x43, 0xff, 0x00,
-  0x00, 0x43, 0xff, 0x00,
-  0x00, 0x30, 0x7e, 0x00,
-  0x00, 0x98, 0x01, 0x00,
-  0x01, 0x98, 0x01, 0x80,
-  0x03, 0x00, 0x10, 0xc0,
-  0x03, 0x04, 0x00, 0xc0,
-  0x01, 0x8b, 0x01, 0x80,
-  0x01, 0xcb, 0x03, 0x80,
+  0x00, 0x00, 0x03, 0x80,
+  0x03, 0xc0, 0x07, 0xc0,
+  0x07, 0xe0, 0x07, 0xc0,
+  0x0e, 0x70, 0x3f, 0xf8,
+  0x1c, 0x38, 0x7f, 0xfc,
+  0x18, 0x18, 0x7e, 0x7c,
+  0x18, 0x1f, 0xfe, 0x7c,
+  0x18, 0x7f, 0xbf, 0xf8,
+  0x1d, 0xf0, 0x1f, 0xf0,
+  0x0f, 0xc0, 0x1f, 0xf0,
+  0x07, 0x00, 0x1f, 0xf0,
+  0x0e, 0x00, 0x0e, 0xe0,
+  0x1c, 0x00, 0x00, 0x38,
+  0x18, 0x00, 0x00, 0x18,
+  0x18, 0x00, 0x00, 0x18,
+  0x30, 0x00, 0x00, 0x0c,
+  0x30, 0x00, 0x00, 0x0c,
+  0x30, 0x00, 0x00, 0x0c,
+  0x30, 0x00, 0x00, 0x0c,
+  0x30, 0x00, 0x00, 0x0c,
+  0x18, 0x00, 0x00, 0x18,
+  0x18, 0x00, 0x00, 0x18,
+  0x1c, 0x00, 0x00, 0x38,
+  0x0e, 0x00, 0x00, 0x70,
+  0x07, 0x00, 0x00, 0xe0,
   0x03, 0xc0, 0x03, 0xc0,
-  0x03, 0xc0, 0x03, 0xc0,
-  0x01, 0xc0, 0x03, 0x80,
-  0x01, 0x80, 0x01, 0x80,
-  0x00, 0x60, 0x06, 0x00,
-  0x00, 0x3f, 0xfc, 0x00,
+  0x01, 0xf0, 0x0f, 0x80,
   0x00, 0x7f, 0xfe, 0x00,
-  0x00, 0x70, 0x0e, 0x00,
-  0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00,
-  0x00, 0x00, 0x00, 0x00,
+  0x00, 0x0f, 0xf0, 0x00,
   0x00, 0x00, 0x00, 0x00,
   0x00, 0x00, 0x00, 0x00,
 };
@@ -266,6 +266,8 @@ uint32_t nappingUntil = 0;
 uint32_t heartAnimationEndsAt = 0;
 uint32_t playRunStartedAt = 0;
 int nappingPetX = 0;
+int lastPetX = 0;
+int petFacing = 1;  // 1 looks right, -1 looks left.
 
 Settings settings = {2, 2, 0, 1};  // MAX brightness, 5 min sleep, no needs, light on
 int selectedSetting = 0;
@@ -813,6 +815,57 @@ void drawSleepZs(uint32_t now, int petX, int petY) {
   display.print("z");
 }
 
+enum PetFace {
+  NORMAL_FACE,
+  HAPPY_FACE,
+  SLEEPING_FACE,
+  SAD_FACE,
+};
+
+void drawPetEye(int x, int y, int face, bool blinking) {
+  if (face == HAPPY_FACE) {          // ^
+    display.drawLine(x - 2, y + 1, x, y - 1, SSD1306_WHITE);
+    display.drawLine(x, y - 1, x + 2, y + 1, SSD1306_WHITE);
+  } else if (face == SLEEPING_FACE) {  // closed and curved down
+    display.drawPixel(x - 2, y, SSD1306_WHITE);
+    display.drawFastHLine(x - 1, y + 1, 3, SSD1306_WHITE);
+    display.drawPixel(x + 2, y, SSD1306_WHITE);
+  } else if (blinking) {
+    display.drawFastHLine(x - 1, y + 1, 3, SSD1306_WHITE);
+  } else {
+    display.fillRect(x - 1, y - 2, 3, 5, SSD1306_WHITE);
+    display.drawPixel(x + 1, y - 1, SSD1306_BLACK);  // a tiny shine
+  }
+}
+
+void drawPetFace(int petX, int petY, int face, uint32_t now) {
+  const int x = petX + 15 + petFacing * 2;  // The face looks where Starbie walks.
+  const int y = petY + 18;
+  const bool blinking = now % 3400 < 140;
+  drawPetEye(x - 5, y, face, blinking);
+  drawPetEye(x + 5, y, face, blinking);
+  if (face == SAD_FACE) {
+    display.drawPixel(x - 1, y + 5, SSD1306_WHITE);
+    display.drawPixel(x, y + 4, SSD1306_WHITE);
+    display.drawPixel(x + 1, y + 5, SSD1306_WHITE);
+  } else if (face == SLEEPING_FACE) {
+    display.drawFastHLine(x, y + 4, 2, SSD1306_WHITE);
+  } else {
+    display.drawPixel(x - 2, y + 3, SSD1306_WHITE);
+    display.drawPixel(x - 1, y + 4, SSD1306_WHITE);
+    display.drawPixel(x, y + 3, SSD1306_WHITE);
+    display.drawPixel(x + 1, y + 4, SSD1306_WHITE);
+    display.drawPixel(x + 2, y + 3, SSD1306_WHITE);
+  }
+}
+
+void drawPetFeet(int petX, int petY, bool walking, uint32_t now) {
+  // The feet take turns lifting by one pixel while Starbie walks.
+  const bool step = (now / 160) % 2 == 0;
+  display.fillRoundRect(petX + 8, petY + 28 - (walking && step), 6, 4, 1, SSD1306_WHITE);
+  display.fillRoundRect(petX + 18, petY + 28 - (walking && !step), 6, 4, 1, SSD1306_WHITE);
+}
+
 void drawPet() {
   display.clearDisplay();
 
@@ -843,8 +896,24 @@ void drawPet() {
   }
 
   petX = constrain(petX, 0, SCREEN_WIDTH - PET_SPRITE_WIDTH);
+  if (now >= shakeAnimationEndsAt && petJumpStartedAt == 0 && petX != lastPetX) {
+    petFacing = petX > lastPetX ? 1 : -1;
+  }
+  lastPetX = petX;
+
+  PetFace face = NORMAL_FACE;
+  if (isNapping()) {
+    face = SLEEPING_FACE;
+  } else if (petJumpStartedAt != 0 || now < heartAnimationEndsAt ||
+             now < shakeAnimationEndsAt || now < levelUpEndsAt) {
+    face = HAPPY_FACE;
+  } else if (pet.fullness <= 25 || pet.energy <= 25 || pet.joy <= 25) {
+    face = SAD_FACE;
+  }
   display.drawBitmap(petX, petY, PET_SPRITE, PET_SPRITE_WIDTH, PET_SPRITE_HEIGHT,
                      SSD1306_WHITE);
+  drawPetFace(petX, petY, face, now);
+  drawPetFeet(petX, petY, !isNapping() && petJumpStartedAt == 0, now);
 
   if (!isNapping() && (now / 250) % 2 == 0) {
     drawSparkle(petX - 4, petY + 18);
