@@ -1,16 +1,16 @@
 {
   "name": "Starbie",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "new_install_prompt_erase": true,
   "builds": [
     {
       "chipFamily": "ESP32-C3",
       "improv": false,
       "parts": [
-        { "path": "bootloader.bin?v=211", "offset": 0 },
-        { "path": "partitions.bin?v=211", "offset": 32768 },
-        { "path": "boot_app0.bin?v=211", "offset": 57344 },
-        { "path": "app.bin?v=211", "offset": 65536 }
+        { "path": "bootloader.bin?v=220", "offset": 0 },
+        { "path": "partitions.bin?v=220", "offset": 32768 },
+        { "path": "boot_app0.bin?v=220", "offset": 57344 },
+        { "path": "app.bin?v=220", "offset": 65536 }
       ]
     }
   ]

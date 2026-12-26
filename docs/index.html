@@ -30,7 +30,8 @@ header{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content
 header p{margin:6px 0 0;color:var(--dim)}
 .connect{display:flex;flex-wrap:wrap;gap:10px}
 button,input{font:inherit}
-.plain{background:none;color:var(--silk);border:2px solid var(--line);border-radius:8px;padding:9px 16px;cursor:pointer;min-height:46px}
+.plain{background:none;color:var(--silk);border:2px solid var(--line);border-radius:8px;padding:9px 16px;cursor:pointer;min-height:46px;text-decoration:none;display:inline-block}
+.plain[hidden]{display:none}
 .plain:hover{border-color:var(--silk)}
 .plain.main{background:var(--silk);color:var(--board);border-color:var(--silk);font-weight:700}
 :focus-visible{outline:3px solid var(--key);outline-offset:3px}
@@ -63,6 +64,9 @@ input::placeholder{color:#8a9188}
 section{margin-top:clamp(44px,7vw,76px)}
 .wifi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,4vw,48px)}
 fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
+.tick{display:flex;gap:12px;align-items:center;margin-bottom:18px}.tick input{width:24px;height:24px;min-height:0;accent-color:var(--key);flex:none}
+.copy{display:flex;gap:10px}.copy input{min-width:0}
+#onlineStatus{color:var(--key);margin:12px 0 0}
 #wifiStatus{color:var(--key);min-height:1.5em;margin:0}
 .about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
 .about img{width:100%;height:auto;display:block}
@@ -78,6 +82,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <button class="plain main" id="bluetooth">Connect by Bluetooth</button>
     <button class="plain" id="usb">Connect by USB</button>
     <button class="plain" id="disconnect" hidden>Disconnect</button>
+    <a class="plain" href="install/">Install on a board</a>
   </div>
 </header>
 
@@ -102,7 +107,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   <button class="key" data-do="shake"><span>Shake</span></button>
 </div>
 
-<form class="say" id="say"><div><label for="words">Make it say something</label><input id="words" maxlength="20" placeholder="hello frens" autocomplete="off"></div><button class="plain">Say it</button></form>
+<form class="say" id="say"><div><label for="words">Make it say something</label><input id="words" maxlength="20" placeholder="hello frens" autocomplete="off"></div><button class="plain" id="sayButton">Say it</button></form>
 
 <section class="wifi">
   <div><h2>Clock and weather</h2>
@@ -114,6 +119,17 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <div><label for="city">City for the weather</label><input id="city" maxlength="40" placeholder="New Delhi" autocomplete="off"></div>
     <div><button class="plain main">Save on Starbie</button></div>
   </fieldset><p id="wifiStatus" role="status">Connect by USB to set this up.</p></form>
+</section>
+
+<section class="wifi">
+  <div><h2>Let anyone play</h2>
+  <p>Turn this on and anyone with your link can feed, pet and shake your real Starbie from anywhere, and watch how it's doing.</p>
+  <p>Visitors can't write on its screen, change settings, or see your city or Wi-Fi. They can see when it's switched on. Turn it off here or with ONLINE in Starbie's settings.</p></div>
+  <div>
+    <label class="tick"><input type="checkbox" id="online" disabled> Let anyone online play with my Starbie</label>
+    <div id="share" hidden><label for="shareLink">Your link</label><div class="copy"><input id="shareLink" readonly><button class="plain" id="copy" type="button">Copy</button></div></div>
+    <p id="onlineStatus" role="status">Connect by USB to change this.</p>
+  </div>
 </section>
 
 <section class="about">
@@ -130,7 +146,11 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 'use strict';
 const $ = id => document.getElementById(id);
 const SERVICE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00001';
+// The Starbie that visitors meet when a link names no other one: its id, from "Your link".
+const MAIN_PET = '';
+const MOODS = ['happy', 'hungry', 'sleepy', 'bored', 'angry', 'asleep', 'busy', 'flying', 'dizzy'];
 const COMMAND = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00002';
+const ONLINE_SERVER = new URLSearchParams(location.search).get('server') === 'test' && location.hostname === 'localhost' ? 'ws://localhost:8885' : 'wss://broker.hivemq.com:8884/mqtt';
 const STATE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -250,14 +270,25 @@ function show() {
   $('mood').textContent = mood;
   const colour = {happy: '#38e05a', hungry: '#ffc928', sleepy: '#4a7dff', bored: '#ff4b3e', angry: '#ff2a1c', asleep: '#7a4bd8', busy: '#ff8a3c', flying: '#ff5fc4', dizzy: '#38e05a'}[mood] || '#38e05a';
   document.documentElement.style.setProperty('--led', link && !pet.light ? '#3a413b' : colour);
+  showOwner();
   if (link && link.kind === 'usb') $('wifiStatus').textContent = pet.net === 2 ? (pet.sky ? `Working. ${pet.city}: ${pet.temp}°C and ${SKY[pet.sky]}.` : 'Working. Add a city to see the weather too.') : NET[pet.net] || '';
 }
 show(); setInterval(show, 500);
 
+function showOwner() {
+  const usb = link && link.kind === 'usb', known = usb && link.seen;
+  $('online').disabled = !(known && pet.id); if (known) $('online').checked = !!pet.online;
+  $('share').hidden = !(known && pet.id && pet.online); if (known && pet.id) $('shareLink').value = 'https://starbie.senvor.dev/?pet=' + pet.id;
+  $('onlineStatus').textContent = !usb ? 'Connect by USB to change this.' : !known ? '' : !pet.id ? 'Your Starbie needs the newest code for this. Use "Install on a board" at the top.'
+    : !pet.online ? '' : pet.net === 0 ? 'Now add your Wi-Fi above, and it goes online.' : pet.live ? "It's online. Share your link!" : 'Going online. This can take a minute.';
+}
+
+const encode = text => new TextEncoder().encode(text);
 // ---------- Talking to the board ----------
 function gotState(text) { try { const s = JSON.parse(text); if (typeof s.joy === 'number') { pet = {...pet, ...s}; if (link) link.seen = Date.now(); show(); } } catch (e) { /* half a message: the next one is complete */ } }
 function linked(newLink) {
-  link = newLink; link.seen = 0; $('bluetooth').hidden = $('usb').hidden = true; $('disconnect').hidden = false;
+  if (link) clearInterval(link.timer);
+  link = newLink; link.seen = 0; visitorMode(false); $('bluetooth').hidden = $('usb').hidden = true; $('disconnect').hidden = false;
   $('status').textContent = link.kind === 'usb' ? 'Connected by USB' : 'Connected by Bluetooth';
   $('wifiFields').disabled = link.kind !== 'usb'; if (link.kind !== 'usb') $('wifiStatus').textContent = 'Connect by USB to set this up.';
   const mine = link; link.timer = setInterval(() => mine.poll().catch(() => {}), 1000);
@@ -266,10 +297,63 @@ function linked(newLink) {
 function unlinked(message) {
   if (!link) return; clearInterval(link.timer); link = null; $('bluetooth').hidden = $('usb').hidden = false; $('disconnect').hidden = true;
   $('wifiFields').disabled = true; $('wifiStatus').textContent = 'Connect by USB to set this up.'; $('status').textContent = message;
+  if (online.live) meetOnline();
 }
+
+// ---------- Visiting a Starbie over the internet ----------
+// The board and this page meet on a free public message server (MQTT). Everything
+// on it is public, so nothing from it is trusted: see cleanState().
+const wanted = new URLSearchParams(location.search).get('pet') || MAIN_PET;
+const petId = /^[0-9a-f]{8}$/.test(wanted) ? wanted : '';
+const online = {live: false, seen: 0, socket: null, wait: 3000};
+
+function cleanState(s) {
+  const number = (v, max) => clamp(Math.floor(Number(v)) || 0, 0, max);
+  return {joy: number(s.joy, 100), energy: number(s.energy, 100), full: number(s.full, 100), level: number(s.level, 9999), xp: number(s.xp, 9999),
+    xpMax: number(s.xpMax, 9999), best: number(s.best, 99999), mood: MOODS.includes(s.mood) ? s.mood : 'happy', light: s.light ? 1 : 0};
+}
+// The few MQTT messages this page needs, written out by hand.
+const field = text => { const b = encode(text); return [b.length >> 8, b.length & 255, ...b]; };
+const packet = (type, body) => { const size = []; let n = body.length; do { size.push(n % 128 + (n > 127 ? 128 : 0)); n = n >> 7; } while (n); return new Uint8Array([type, ...size, ...body]); };
+function readPackets(bytes, each) {
+  for (;;) {
+    let at = 1, size = 0, shift = 0;
+    for (;;) { if (at >= bytes.length || shift > 21) return bytes; const b = bytes[at++]; size |= (b & 127) << shift; shift += 7; if (b < 128) break; }
+    if (bytes.length < at + size) return bytes;
+    each(bytes[0], bytes.subarray(at, at + size)); bytes = bytes.slice(at + size);
+  }
+}
+function openOnline() {
+  const socket = online.socket = new WebSocket(ONLINE_SERVER, 'mqtt'); socket.binaryType = 'arraybuffer';
+  const name = 'starbie-web-' + Array.from(crypto.getRandomValues(new Uint8Array(5)), b => b.toString(16).padStart(2, '0')).join('');
+  let rest = new Uint8Array(0), ping;
+  socket.onopen = () => socket.send(packet(0x10, [...field('MQTT'), 4, 2, 0, 60, ...field(name)]));
+  socket.onmessage = e => {
+    const joined = new Uint8Array(rest.length + e.data.byteLength); joined.set(rest); joined.set(new Uint8Array(e.data), rest.length);
+    rest = readPackets(joined, (type, body) => {
+      if (type >> 4 === 2 && body[1] === 0) { online.wait = 3000; socket.send(packet(0x82, [0, 1, ...field(`starbie/v1/${petId}/state`), 0])); ping = setInterval(() => socket.send(packet(0xc0, [])), 30000); }
+      else if (type >> 4 === 3) { try { heardOnline(JSON.parse(new TextDecoder().decode(body.subarray(2 + (body[0] << 8 | body[1])))), type & 1); } catch (error) { /* not from a Starbie */ } }
+    });
+  };
+  socket.onclose = () => { clearInterval(ping); lostOnline(); setTimeout(openOnline, online.wait); online.wait = Math.min(60000, online.wait * 2); };
+}
+// The server also hands out Starbie's last old message, so only a fresh one proves that it's there.
+function heardOnline(state, old) {
+  if (!state || !state.on) return lostOnline();
+  if (old) { if (!link) pet = {...pet, ...cleanState(state)}; return; }
+  online.seen = Date.now(); online.live = true;
+  if (!link) meetOnline();
+  if (link && link.kind === 'online') { const before = pet.mood; pet = {...pet, ...cleanState(state)}; link.seen = Date.now(); if (pet.mood === 'flying' && before !== 'flying' && !act) start('shake'); show(); }
+}
+function lostOnline() { online.live = false; if (link && link.kind === 'online') { link = null; visitorMode(false); } if (!link) $('status').textContent = 'The real Starbie is offline. This is a practice pet.'; }
+function meetOnline() {
+  link = {kind: 'online', seen: Date.now(), poll: async () => {}, close: async () => {}, send: async text => { if (online.socket.readyState !== 1) throw new Error('offline'); online.socket.send(packet(0x30, [...field(`starbie/v1/${petId}/do`), ...encode(text)])); }};
+  visitorMode(true); $('status').textContent = "Live: you're playing with the real Starbie!";
+}
+function visitorMode(on) { $('words').disabled = on; $('words').placeholder = on ? 'Visitors can say hi' : 'hello frens'; $('sayButton').textContent = on ? 'Say hi' : 'Say it'; if (on) $('words').value = ''; }
+if (petId) { $('status').textContent = 'Looking for the real Starbie…'; openOnline(); setTimeout(() => { if (!link && !online.live) lostOnline(); }, 20000); setInterval(() => { if (online.live && Date.now() - online.seen > 45000) lostOnline(); }, 5000); }
 // Inside another page's frame the browser blocks both, so open the real page instead.
 const framed = () => window.top !== window.self && !!window.open('https://starbie.senvor.dev/', '_blank');
-const encode = text => new TextEncoder().encode(text);
 
 $('bluetooth').onclick = async () => {
   if (framed()) return;
@@ -312,14 +396,23 @@ $('disconnect').onclick = async () => { const old = link; if (!old) return; unli
 
 const EFFECT = {feed: [3, 2, 18], play: [12, -9, -5], pet: [7, 0, 0], nap: [1, 18, -4], shake: [5, -2, -1]};
 async function send(text) { try { await link.send(text); } catch (e) { $('status').textContent = "That didn't reach Starbie. Try again."; } }
+// Starbie listens to one visitor every few seconds.
+let readyAt = 0;
+function cooldown() {
+  if (Date.now() < readyAt) { $('status').textContent = 'Give it a few seconds…'; return false; }
+  readyAt = Date.now() + 4500; $('status').textContent = "Live: you're playing with the real Starbie!"; return true;
+}
 function doAction(name) {
   if (act && act !== 'dizzy' && act !== 'nap') return;
+  if (link && link.kind === 'online' && !cooldown()) return;
   if (link) { if (pet.mood === 'busy' || pet.mood === 'flying') return; send(name); }
   else { const [a, b, c] = EFFECT[name]; pet.joy = clamp(pet.joy + a, 0, 100); pet.energy = clamp(pet.energy + b, 0, 100); pet.full = clamp(pet.full + c, 0, 100); }
   start(name); show();
 }
 for (const key of document.querySelectorAll('.key')) key.onclick = () => doAction(key.dataset.do);
-$('say').onsubmit = e => { e.preventDefault(); const words = $('words').value.trim(); if (!words) return; bubble = words; bubbleEnd = performance.now() + 8000; if (link) send('say ' + words); $('words').value = ''; };
+$('say').onsubmit = e => { e.preventDefault(); if (link && link.kind === 'online') { if (cooldown()) { send('hi'); bubble = 'hi from the web!'; bubbleEnd = performance.now() + 5000; } return; } const words = $('words').value.trim(); if (!words) return; bubble = words; bubbleEnd = performance.now() + 8000; if (link) send('say ' + words); $('words').value = ''; };
+$('online').onchange = e => { pet.online = e.target.checked ? 1 : 0; pet.live = 0; send('online ' + pet.online); show(); };
+$('copy').onclick = async () => { $('shareLink').select(); await navigator.clipboard.writeText($('shareLink').value); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); };
 $('wifi').onsubmit = async e => { e.preventDefault(); if (!link || link.kind !== 'usb') return;
   const clean = v => v.replace(/[\t\r\n]/g, ''); await send(['wifi', clean($('ssid').value), clean($('pass').value), clean($('city').value.trim())].join('\t'));
   $('pass').value = ''; pet.net = 1; show(); };

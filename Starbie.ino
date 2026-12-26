@@ -21,6 +21,8 @@
 #include <BLE.h>  // Needs version 4 or newer of the "esp32" boards package.
 #include <HTTPClient.h>
 #include <WiFi.h>
+#include <esp_crt_bundle.h>
+#include <mqtt_client.h>
 
 // =========================== BEGINNER SETTINGS ===========================
 // Everything most builders will want to customize is in this one section.
@@ -130,6 +132,14 @@ const char *const BLE_STATE_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003";
 const uint32_t WEATHER_INTERVAL_MS = 20UL * 60UL * 1000UL;
 const uint32_t WEATHER_RETRY_MS = 2UL * 60UL * 1000UL;
 const uint32_t SAY_MS = 8000;
+
+// When ONLINE is on, anyone who opens the web page can feed, pet and shake this
+// Starbie. Visitors can only use the words in ONLINE_COMMANDS. They can't write
+// text, change settings, or see your city or Wi-Fi. Messages go through a free
+// public server, so never add anything private to publicStateAsJson().
+const char *const ONLINE_SERVER = "mqtts://broker.hivemq.com:8883";
+const uint32_t ONLINE_COOLDOWN_MS = 4000;  // Everybody shares this one wait.
+const uint32_t ONLINE_STATE_MS = 15000;
 
 // --- Your pet's bitmap and animation -------------------------------------
 // This is a 32 by 32, one-bit drawing of Starbie.
@@ -276,6 +286,7 @@ struct Settings {
   uint8_t needs;
   uint8_t moodLight;
   uint8_t phone;
+  uint8_t online;
 };
 
 struct NetSettings {
@@ -284,8 +295,8 @@ struct NetSettings {
   char city[41];
 };
 
-const int SETTING_COUNT = 5;
-const char *const SETTING_NAMES[SETTING_COUNT] = {"BRIGHT", "SLEEP", "NEEDS", "LIGHT", "PHONE"};
+const int SETTING_COUNT = 6;
+const char *const SETTING_NAMES[SETTING_COUNT] = {"BRIGHT", "SLEEP", "NEEDS", "LIGHT", "PHONE", "ONLINE"};
 const char *const BRIGHTNESS_NAMES[] = {"LOW", "MID", "MAX"};
 const uint8_t BRIGHTNESS_VALUES[] = {1, 80, 207};
 const char *const SLEEP_NAMES[] = {"OFF", "1 MIN", "5 MIN"};
@@ -365,13 +376,14 @@ const int SPARK_COUNT = 16;
 Spark sparks[SPARK_COUNT];
 int nextSpark = 0;
 
-Settings settings = {2, 2, 0, 1, 1};  // MAX, 5 min, no needs, light on, phone on
+Settings settings = {2, 2, 0, 1, 1, 0};  // MAX, 5 min, no needs, light, phone, not online
 int selectedSetting = 0;
 int xp = 0;
 int bestScore = 0;
 uint32_t levelUpEndsAt = 0;
 uint32_t lastNeedsAt = 0;
 bool screenAsleep = false;
+bool putToSleepByHand = false;  // Then online visitors may not wake it.
 uint32_t lastActivityAt = 0;
 float restingX = 0.0f;
 float restingY = 0.0f;
@@ -427,6 +439,7 @@ void loadPet() {
   settings.needs = constrain(static_cast<int>(preferences.getInt("needs", 0)), 0, 1);
   settings.moodLight = constrain(static_cast<int>(preferences.getInt("light", 1)), 0, 1);
   settings.phone = constrain(static_cast<int>(preferences.getInt("phone", 1)), 0, 1);
+  settings.online = constrain(static_cast<int>(preferences.getInt("online", 0)), 0, 1);
 }
 
 void saveSettings() {
@@ -435,6 +448,7 @@ void saveSettings() {
   preferences.putInt("needs", settings.needs);
   preferences.putInt("light", settings.moodLight);
   preferences.putInt("phone", settings.phone);
+  preferences.putInt("online", settings.online);
 }
 
 void applyBrightness() {
@@ -1094,8 +1108,9 @@ void updateGame() {
   dropNewStar();
 }
 
-void sleepScreen() {
+void sleepScreen(bool byHand) {
   screenAsleep = true;
+  putToSleepByHand = byHand;
   currentView = PET_VIEW;
   restingX = accelerationX;
   restingY = accelerationY;
@@ -1120,7 +1135,7 @@ void updateScreenSleep() {
   }
   const uint32_t sleepAfter = SLEEP_TIMES_MS[settings.autoSleep];
   if (sleepAfter != 0 && millis() - lastActivityAt >= sleepAfter) {
-    sleepScreen();
+    sleepScreen(false);
   }
 }
 
@@ -1232,13 +1247,15 @@ int skyFromCode(int code) {
 
 // The weather comes from open-meteo.com, which is free and needs no key.
 int updateFromInternet(const NetSettings &wanted) {
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(wanted.network, wanted.password);
-  for (int i = 0; i < 80 && WiFi.status() != WL_CONNECTED; i++) {
-    delay(250);
-  }
   if (WiFi.status() != WL_CONNECTED) {
-    return NET_NO_WIFI;
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(wanted.network, wanted.password);
+    for (int i = 0; i < 80 && WiFi.status() != WL_CONNECTED; i++) {
+      delay(250);
+    }
+    if (WiFi.status() != WL_CONNECTED) {
+      return NET_NO_WIFI;
+    }
   }
 
   configTime(0, 0, "pool.ntp.org", "time.google.com");
@@ -1280,12 +1297,98 @@ int updateFromInternet(const NetSettings &wanted) {
   return NET_OK;
 }
 
+// ----------------------------- Online visitors -----------------------------
+const char *const ONLINE_COMMANDS[] = {"nap", "play", "feed", "pet", "shake", "hi"};
+const char *const ONLINE_THANKS[] = {
+  "nap time, thanks!", "that was fun!", "someone fed me!", "a visitor pet me!", "who shook me?!", "hi from the web!",
+};
+const int ONLINE_COMMAND_COUNT = sizeof(ONLINE_COMMANDS) / sizeof(ONLINE_COMMANDS[0]);
+QueueHandle_t onlineCommands = nullptr;
+esp_mqtt_client_handle_t onlineClient = nullptr;
+volatile bool onlineConnected = false;
+char petId[9] = "";
+char commandTopic[32] = "";
+char stateTopic[32] = "";
+
+// Every board gets its own short name, made from its serial number.
+void makePetId() {
+  uint64_t serial = ESP.getEfuseMac();
+  uint32_t hash = 2166136261UL;
+  for (int i = 0; i < 6; i++) {
+    hash = (hash ^ static_cast<uint8_t>(serial >> (i * 8))) * 16777619UL;
+  }
+  snprintf(petId, sizeof(petId), "%08lx", static_cast<unsigned long>(hash));
+  snprintf(commandTopic, sizeof(commandTopic), "starbie/v1/%s/do", petId);
+  snprintf(stateTopic, sizeof(stateTopic), "starbie/v1/%s/state", petId);
+}
+
+// This runs in the messaging task, so a command only goes into a queue.
+void onOnlineEvent(void *, esp_event_base_t, int32_t id, void *data) {
+  const esp_mqtt_event_handle_t event = static_cast<esp_mqtt_event_handle_t>(data);
+  if (id == MQTT_EVENT_CONNECTED) {
+    esp_mqtt_client_subscribe(event->client, commandTopic, 0);
+    onlineConnected = true;
+  } else if (id == MQTT_EVENT_DISCONNECTED) {
+    onlineConnected = false;
+  } else if (id == MQTT_EVENT_DATA && !event->retain) {
+    for (uint8_t i = 0; i < ONLINE_COMMAND_COUNT; i++) {
+      const int length = strlen(ONLINE_COMMANDS[i]);
+      if (event->total_data_len == length && event->data_len == length &&
+          memcmp(event->data, ONLINE_COMMANDS[i], length) == 0) {
+        xQueueSend(onlineCommands, &i, 0);
+      }
+    }
+  }
+}
+
+void startOnline() {
+  if (onlineClient) {
+    return;
+  }
+  static char clientName[20];
+  snprintf(clientName, sizeof(clientName), "starbie-%s", petId);
+  esp_mqtt_client_config_t config = {};
+  config.broker.address.uri = ONLINE_SERVER;
+  config.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+  config.credentials.client_id = clientName;
+  config.session.keepalive = 30;
+  config.session.last_will.topic = stateTopic;  // Sent for us if Starbie disappears.
+  config.session.last_will.msg = "{\"on\":0}";
+  config.session.last_will.retain = 1;
+  config.network.reconnect_timeout_ms = 15000;
+  onlineClient = esp_mqtt_client_init(&config);
+  if (onlineClient) {
+    esp_mqtt_client_register_event(onlineClient, MQTT_EVENT_ANY, onOnlineEvent, nullptr);
+    esp_mqtt_client_start(onlineClient);
+  }
+}
+
+void stopOnline() {
+  if (!onlineClient) {
+    return;
+  }
+  esp_mqtt_client_handle_t client = onlineClient;
+  onlineClient = nullptr;  // The main loop stops using it first.
+  delay(100);
+  if (onlineConnected) {
+    esp_mqtt_client_publish(client, stateTopic, "{\"on\":0}", 0, 0, 1);
+  }
+  onlineConnected = false;
+  esp_mqtt_client_stop(client);
+  esp_mqtt_client_destroy(client);
+}
+
 void netTask(void *) {
   uint32_t lastTryAt = 0;
   for (;;) {
     const uint32_t wait = netStatus == NET_OK ? WEATHER_INTERVAL_MS : WEATHER_RETRY_MS;
     if (netRefresh || millis() - lastTryAt >= wait) {
-      netRefresh = false;
+      if (netRefresh) {  // Something was changed, so start again from nothing.
+        netRefresh = false;
+        stopOnline();
+        WiFi.disconnect(true);
+        netStatus = NET_WORKING;
+      }
       NetSettings wanted;
       xSemaphoreTake(netLock, portMAX_DELAY);
       wanted = netSettings;
@@ -1293,8 +1396,12 @@ void netTask(void *) {
       if (wanted.network[0] == '\0') {
         netStatus = NET_NOT_SET_UP;
       } else {
-        netStatus = NET_WORKING;
         netStatus = updateFromInternet(wanted);
+      }
+      if (settings.online && WiFi.status() == WL_CONNECTED) {
+        startOnline();  // Stays connected, and reconnects by itself.
+      } else if (!settings.online || wanted.network[0] == '\0') {
+        stopOnline();
         WiFi.disconnect(true);
         WiFi.mode(WIFI_OFF);
       }
@@ -1384,15 +1491,28 @@ const char *moodName() {
 }
 
 String stateAsJson() {
-  char text[320];
+  char text[440];
   snprintf(text, sizeof(text),
            "{\"joy\":%d,\"energy\":%d,\"full\":%d,\"level\":%d,\"xp\":%d,\"xpMax\":%d,"
            "\"best\":%d,\"mood\":\"%s\",\"bright\":%d,\"needs\":%d,\"light\":%d,"
-           "\"net\":%d,\"sky\":%d,\"temp\":%d,\"city\":\"%s\"}",
+           "\"net\":%d,\"sky\":%d,\"temp\":%d,\"city\":\"%s\","
+           "\"id\":\"%s\",\"online\":%d,\"live\":%d}",
            pet.joy, pet.energy, pet.fullness, petLevel(), xp % XP_PER_LEVEL, XP_PER_LEVEL,
            bestScore, moodName(), settings.brightness, settings.needs, settings.moodLight,
            static_cast<int>(netStatus), static_cast<int>(outsideSky),
-           static_cast<int>(outsideTemperature), netSettings.city);
+           static_cast<int>(outsideTemperature), netSettings.city, petId, settings.online,
+           static_cast<int>(onlineConnected));
+  return String(text);
+}
+
+// Everybody on the internet can read this one. Keep it to the pet itself.
+String publicStateAsJson() {
+  char text[200];
+  snprintf(text, sizeof(text),
+           "{\"on\":1,\"joy\":%d,\"energy\":%d,\"full\":%d,\"level\":%d,\"xp\":%d,"
+           "\"xpMax\":%d,\"best\":%d,\"mood\":\"%s\",\"light\":%d}",
+           pet.joy, pet.energy, pet.fullness, petLevel(), xp % XP_PER_LEVEL, XP_PER_LEVEL,
+           bestScore, moodName(), settings.moodLight);
   return String(text);
 }
 
@@ -1438,6 +1558,14 @@ void runCommand(char *command, bool overUsb) {
   if (strncmp(command, "wifi\t", 5) == 0) {
     if (overUsb) {
       saveWifi(command + 5);
+    }
+    return;
+  }
+  if (strncmp(command, "online ", 7) == 0) {
+    if (overUsb) {  // Only its owner can open Starbie to the internet.
+      settings.online = atoi(command + 7) != 0;
+      saveSettings();
+      netRefresh = true;
     }
     return;
   }
@@ -1487,7 +1615,40 @@ void runCommand(char *command, bool overUsb) {
   }
 }
 
+void updateOnline() {
+  static uint32_t lastVisitAt = 0;
+  uint8_t command;
+  while (onlineCommands && xQueueReceive(onlineCommands, &command, 0) == pdTRUE) {
+    const uint32_t now = millis();
+    if (!settings.online || now - lastVisitAt < ONLINE_COOLDOWN_MS ||
+        currentView != PET_VIEW || sceneStartedAt != 0 || tumbling ||
+        (screenAsleep && putToSleepByHand)) {
+      continue;  // Visitors never interrupt the person holding Starbie.
+    }
+    lastVisitAt = now;
+    char text[8];
+    copyText(text, ONLINE_COMMANDS[command], sizeof(text));
+    runCommand(text, false);
+    copyText(sayText, ONLINE_THANKS[command], sizeof(sayText));
+    sayUntil = millis() + (sceneStartedAt != 0 ? sceneDuration() : 0) + 5000;
+  }
+
+  static uint32_t lastPublishAt = 0;
+  static String lastState;
+  const esp_mqtt_client_handle_t client = onlineClient;
+  if (client && onlineConnected && millis() - lastPublishAt >= 1000) {
+    const String state = publicStateAsJson();
+    if (state != lastState || millis() - lastPublishAt >= ONLINE_STATE_MS) {
+      lastPublishAt = millis();
+      lastState = state;
+      // This only puts the message in line, so drawing never has to wait for it.
+      esp_mqtt_client_enqueue(client, stateTopic, state.c_str(), 0, 0, 1, true);
+    }
+  }
+}
+
 void updateRemote() {
+  updateOnline();
   char command[COMMAND_SIZE];
   while (phoneCommands && xQueueReceive(phoneCommands, command, 0) == pdTRUE) {
     if (settings.phone) {
@@ -1533,9 +1694,12 @@ void changeSelectedSetting() {
     settings.needs = !settings.needs;
   } else if (selectedSetting == 3) {
     settings.moodLight = !settings.moodLight;
-  } else {
+  } else if (selectedSetting == 4) {
     settings.phone = !settings.phone;
     updatePhoneRadio();
+  } else {
+    settings.online = !settings.online;
+    netRefresh = true;
   }
   saveSettings();
 }
@@ -1603,7 +1767,7 @@ void handleButtons() {
   if (oneDown && twoDown && !buttonOne.handled && !buttonTwo.handled) {
     buttonOne.handled = true;
     buttonTwo.handled = true;
-    sleepScreen();
+    sleepScreen(true);
     return;
   }
 
@@ -2343,11 +2507,12 @@ void drawSettings() {
     ON_OFF_NAMES[settings.needs],
     ON_OFF_NAMES[settings.moodLight],
     ON_OFF_NAMES[settings.phone],
+    ON_OFF_NAMES[settings.online],
   };
   for (int row = 0; row < SETTING_COUNT; row++) {
-    const int y = 1 + row * 11;
+    const int y = 1 + row * 9;
     if (row == selectedSetting) {
-      display.fillRoundRect(0, y - 1, SCREEN_WIDTH, 10, 3, SSD1306_WHITE);
+      display.fillRoundRect(0, y - 1, SCREEN_WIDTH, 9, 2, SSD1306_WHITE);
       display.setTextColor(SSD1306_BLACK);
     } else {
       display.setTextColor(SSD1306_WHITE);
@@ -2416,6 +2581,8 @@ void setup() {
   loadNetSettings();
   netLock = xSemaphoreCreateMutex();
   phoneCommands = xQueueCreate(6, COMMAND_SIZE);
+  makePetId();
+  onlineCommands = xQueueCreate(4, sizeof(uint8_t));
   updatePhoneRadio();
   xTaskCreate(netTask, "net", 10240, nullptr, 1, nullptr);
 }

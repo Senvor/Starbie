@@ -114,6 +114,7 @@ Every menu action gives 2 XP and every star you catch gives 1 XP. Each level tak
 | NEEDS | OFF, ON | When ON, every stat drops by 1 every 5 minutes, so Starbie needs looking after |
 | LIGHT | OFF, ON | The mood LED |
 | PHONE | OFF, ON | Bluetooth, for the phone remote |
+| ONLINE | OFF, ON | Lets anyone with your link play with Starbie over the internet |
 
 ### Phone remote, clock and weather
 
@@ -123,7 +124,9 @@ Every menu action gives 2 XP and every star you catch gives 1 XP. Each level tak
 - **On a computer**, open it in Chrome or Edge and connect by USB. Close the Arduino Serial Monitor first, since only one program can use the port.
 - **Clock and weather:** connect by USB, then enter your Wi-Fi name, password and city. The password is saved on the board only. It is never in this repo, and the firmware refuses to take it over Bluetooth. The home screen then shows the time and the weather, and when it rains or snows outside, it does on the screen too.
 
-Bluetooth has no pairing code, so anyone nearby could feed your pet. Turn PHONE off if you don't want that. Weather data comes from [Open-Meteo](https://open-meteo.com/). The XIAO needs its small clip-on antenna for all of this.
+- **Let anyone play:** with Wi-Fi set up, tick "Let anyone online play with my Starbie" on the page over USB and share the link it shows. Visitors can feed, play, pet, nap, shake and say hi, one every few seconds. They can't write text, change settings, or see your city or Wi-Fi.
+
+Online play goes through a free public message server (HiveMQ), so treat everything Starbie sends there as public: its stats, its mood and whether it's switched on. It's off until you turn it on. Bluetooth has no pairing code, so anyone nearby could feed your pet. Turn PHONE off if you don't want that. Weather data comes from [Open-Meteo](https://open-meteo.com/). The XIAO needs its small clip-on antenna for all of this.
 
 ### Tilt menu
 
