@@ -87,7 +87,11 @@ const float MENU_TILT_LIMIT = 6.0f;
 // 2. If a direction feels backwards, change that direction from 1.0f to -1.0f.
 const bool SWAP_MPU_AXES = false;
 const float MENU_X_DIRECTION = 1.0f;
-const float MENU_Y_DIRECTION = -1.0f;
+const float MENU_Y_DIRECTION = 1.0f;
+
+// Which way up the picture is drawn: 0 is normal, 2 is turned upside down.
+// Starbie's OLED is soldered with its pins at the bottom, so it needs 2.
+const uint8_t SCREEN_ROTATION = 2;
 
 // A small dead zone makes the ball rest in the center until the board is tilted.
 const float MENU_CENTER_DEADZONE = 0.8f;
@@ -97,6 +101,20 @@ const float SHAKE_THRESHOLD = 7.0f;
 const int SHAKE_JOY_CHANGE = 5;
 const int SHAKE_ENERGY_CHANGE = -2;
 const int SHAKE_FULLNESS_CHANGE = -1;
+
+// --- Buttons, levels, and the Star Catch game -----------------------------
+const uint16_t BUTTON_HOLD_MS = 700;      // Hold this long for the second action.
+const int XP_PER_LEVEL = 25;
+const int XP_PER_ACTION = 2;
+const int GAME_LIVES = 3;
+const float GAME_START_SPEED = 0.9f;      // Pixels per frame. Bigger is harder.
+const float GAME_SPEED_PER_STAR = 0.05f;
+const float GAME_MAX_SPEED = 3.0f;
+const int GAME_MAX_JOY_REWARD = 20;
+const int GAME_ENERGY_COST = -5;
+
+// When NEEDS is ON in the settings, every stat drops by 1 this often.
+const uint32_t NEEDS_INTERVAL_MS = 5UL * 60UL * 1000UL;
 
 // --- Your pet's bitmap and animation -------------------------------------
 // This is a simplified 32 by 32, one-bit version of the supplied character.
@@ -187,17 +205,44 @@ struct ButtonState {
   bool stableState;
   bool lastRawState;
   uint32_t lastChangedAt;
+  uint32_t pressedAt;
+  bool handled;  // True once this press has already done something.
+};
+
+enum ButtonEvent {
+  NO_EVENT,
+  TAP_EVENT,
+  HOLD_EVENT,
 };
 
 enum View {
   PET_VIEW,
   MENU_VIEW,
   STATS_VIEW,
+  LEVEL_VIEW,
+  GAME_VIEW,
+  SETTINGS_VIEW,
 };
 
+// Every setting is a small number that picks one of the choices below.
+struct Settings {
+  uint8_t brightness;
+  uint8_t autoSleep;
+  uint8_t needs;
+  uint8_t moodLight;
+};
+
+const int SETTING_COUNT = 4;
+const char *const SETTING_NAMES[SETTING_COUNT] = {"BRIGHT", "SLEEP", "NEEDS", "LIGHT"};
+const char *const BRIGHTNESS_NAMES[] = {"LOW", "MID", "MAX"};
+const uint8_t BRIGHTNESS_VALUES[] = {1, 80, 207};
+const char *const SLEEP_NAMES[] = {"OFF", "1 MIN", "5 MIN"};
+const uint32_t SLEEP_TIMES_MS[] = {0, 60000UL, 300000UL};
+const char *const ON_OFF_NAMES[] = {"OFF", "ON"};
+
 PetState pet = {STARTING_JOY, STARTING_ENERGY, STARTING_FULLNESS};
-ButtonState buttonOne = {BUTTON_ONE_PIN, HIGH, HIGH, 0};
-ButtonState buttonTwo = {BUTTON_TWO_PIN, HIGH, HIGH, 0};
+ButtonState buttonOne = {BUTTON_ONE_PIN, HIGH, HIGH, 0, 0, true};
+ButtonState buttonTwo = {BUTTON_TWO_PIN, HIGH, HIGH, 0, 0, true};
 View currentView = PET_VIEW;
 
 bool mpuFound = false;
@@ -222,6 +267,28 @@ uint32_t heartAnimationEndsAt = 0;
 uint32_t playRunStartedAt = 0;
 int nappingPetX = 0;
 
+Settings settings = {2, 2, 0, 1};  // MAX brightness, 5 min sleep, no needs, light on
+int selectedSetting = 0;
+int xp = 0;
+int bestScore = 0;
+uint32_t levelUpEndsAt = 0;
+uint32_t lastNeedsAt = 0;
+bool screenAsleep = false;
+uint32_t lastActivityAt = 0;
+float restingX = 0.0f;
+float restingY = 0.0f;
+float restingZ = STANDARD_GRAVITY;
+
+int gameScore = 0;
+int gameLives = 0;
+bool gameOver = false;
+bool newBest = false;
+float basketX = SCREEN_WIDTH / 2;
+float starX = SCREEN_WIDTH / 2;
+float starY = 0.0f;
+const int BASKET_WIDTH = 24;
+const int BASKET_Y = 58;
+
 int petWalkingX(uint32_t now);
 
 int keepInRange(int value, int smallest, int largest) {
@@ -234,6 +301,18 @@ void changePet(int joyChange, int energyChange, int fullnessChange) {
   pet.fullness = keepInRange(pet.fullness + fullnessChange, 0, 100);
 }
 
+int petLevel() {
+  return 1 + xp / XP_PER_LEVEL;
+}
+
+void addXp(int amount) {
+  const int oldLevel = petLevel();
+  xp += amount;
+  if (petLevel() > oldLevel) {
+    levelUpEndsAt = millis() + 2200;
+  }
+}
+
 void loadPet() {
   preferences.begin("starbie", false);
   if (RESET_SAVED_PET_ON_BOOT) {
@@ -242,12 +321,33 @@ void loadPet() {
   pet.joy = preferences.getInt("joy", STARTING_JOY);
   pet.energy = preferences.getInt("energy", STARTING_ENERGY);
   pet.fullness = preferences.getInt("full", STARTING_FULLNESS);
+  xp = max(0, static_cast<int>(preferences.getInt("xp", 0)));
+  bestScore = preferences.getInt("best", 0);
+  // constrain() keeps a damaged save from ever pointing outside the lists.
+  settings.brightness = constrain(static_cast<int>(preferences.getInt("bright", 2)), 0, 2);
+  settings.autoSleep = constrain(static_cast<int>(preferences.getInt("sleep", 2)), 0, 2);
+  settings.needs = constrain(static_cast<int>(preferences.getInt("needs", 0)), 0, 1);
+  settings.moodLight = constrain(static_cast<int>(preferences.getInt("light", 1)), 0, 1);
+}
+
+void saveSettings() {
+  preferences.putInt("bright", settings.brightness);
+  preferences.putInt("sleep", settings.autoSleep);
+  preferences.putInt("needs", settings.needs);
+  preferences.putInt("light", settings.moodLight);
+}
+
+void applyBrightness() {
+  display.ssd1306_command(SSD1306_SETCONTRAST);
+  display.ssd1306_command(BRIGHTNESS_VALUES[settings.brightness]);
 }
 
 void savePet() {
   preferences.putInt("joy", pet.joy);
   preferences.putInt("energy", pet.energy);
   preferences.putInt("full", pet.fullness);
+  preferences.putInt("xp", xp);
+  preferences.putInt("best", bestScore);
 }
 
 void setUpButton(ButtonState &button) {
@@ -255,10 +355,13 @@ void setUpButton(ButtonState &button) {
   button.stableState = digitalRead(button.pin);
   button.lastRawState = button.stableState;
   button.lastChangedAt = millis();
+  button.pressedAt = millis();
+  button.handled = true;  // Ignore a button that is already down at power-on.
 }
 
-// Returns true exactly once for each press, even if the switch bounces.
-bool wasPressed(ButtonState &button) {
+// A quick press gives one TAP when you let go. A long press gives one HOLD
+// while the button is still down, and then no TAP afterwards.
+ButtonEvent readButton(ButtonState &button) {
   const bool rawState = digitalRead(button.pin);
   const uint32_t now = millis();
 
@@ -270,10 +373,21 @@ bool wasPressed(ButtonState &button) {
   if (rawState != button.stableState &&
       now - button.lastChangedAt >= BUTTON_DEBOUNCE_MS) {
     button.stableState = rawState;
-    return button.stableState == LOW;
+    if (button.stableState == LOW) {
+      button.pressedAt = now;
+      button.handled = false;
+    } else if (!button.handled) {
+      button.handled = true;
+      return TAP_EVENT;
+    }
   }
 
-  return false;
+  if (button.stableState == LOW && !button.handled &&
+      now - button.pressedAt >= BUTTON_HOLD_MS) {
+    button.handled = true;
+    return HOLD_EVENT;
+  }
+  return NO_EVENT;
 }
 
 // This RGB LED has its common anode connected to 3.3V.
@@ -285,7 +399,9 @@ void setRgbLed(bool redOn, bool greenOn, bool blueOn) {
 }
 
 void updateRgbLed() {
-  if (pet.fullness <= 25) {
+  if (screenAsleep || !settings.moodLight) {
+    setRgbLed(false, false, false);
+  } else if (pet.fullness <= 25) {
     setRgbLed(true, true, false);   // Yellow: hungry
   } else if (pet.energy <= 25) {
     setRgbLed(false, false, true);  // Blue: tired
@@ -365,10 +481,10 @@ void updatePetTimers() {
 
 // While the menu is open, the MPU6050 acts like a tiny air mouse. The position
 // at the instant Button 1 opens the menu becomes the center for that menu use.
-void updateMenuBall() {
-  float xTilt = accelerationX - menuCenterAccelerationX;
-  float yTilt = accelerationY - menuCenterAccelerationY;
-
+// Turns the raw sensor reading into "right" (+x) and "down" (+y) on the screen.
+void readTilt(float &xTilt, float &yTilt) {
+  xTilt = accelerationX - menuCenterAccelerationX;
+  yTilt = accelerationY - menuCenterAccelerationY;
   if (SWAP_MPU_AXES) {
     const float oldXTilt = xTilt;
     xTilt = yTilt;
@@ -376,6 +492,12 @@ void updateMenuBall() {
   }
   xTilt = constrain(xTilt * MENU_X_DIRECTION, -MENU_TILT_LIMIT, MENU_TILT_LIMIT);
   yTilt = constrain(yTilt * MENU_Y_DIRECTION, -MENU_TILT_LIMIT, MENU_TILT_LIMIT);
+}
+
+void updateMenuBall() {
+  float xTilt;
+  float yTilt;
+  readTilt(xTilt, yTilt);
   const float targetX = MENU_CENTER_X + (xTilt / MENU_TILT_LIMIT) * MENU_BALL_X_RANGE;
   const float targetY = MENU_CENTER_Y + (yTilt / MENU_TILT_LIMIT) * MENU_BALL_Y_RANGE;
 
@@ -406,6 +528,7 @@ void checkForShake() {
   if (fabsf(magnitude - STANDARD_GRAVITY) >= SHAKE_THRESHOLD &&
       now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
     lastShakeAt = now;
+    lastActivityAt = now;
     nappingUntil = 0;  // A shake wakes a sleeping pet right away.
     shakeAnimationEndsAt = now + 350;
     changePet(SHAKE_JOY_CHANGE, SHAKE_ENERGY_CHANGE, SHAKE_FULLNESS_CHANGE);
@@ -430,6 +553,7 @@ void chooseMenuItem() {
 
   const MenuItem &item = MENU_ITEMS[selectedMenuItem];
   changePet(item.joyChange, item.energyChange, item.fullnessChange);
+  addXp(XP_PER_ACTION);
   savePet();
   const uint32_t now = millis();
   nappingUntil = 0;
@@ -454,18 +578,193 @@ void chooseMenuItem() {
   currentView = PET_VIEW;
 }
 
-void handleButtons() {
-  if (wasPressed(buttonOne)) {
-    if (currentView == MENU_VIEW) {
-      chooseMenuItem();
-    } else {
-      openMenu();
+void dropNewStar() {
+  starX = random(8, SCREEN_WIDTH - 8);
+  starY = 10.0f;
+}
+
+void startGame() {
+  currentView = GAME_VIEW;
+  gameScore = 0;
+  gameLives = GAME_LIVES;
+  gameOver = false;
+  newBest = false;
+  basketX = SCREEN_WIDTH / 2;
+  nappingUntil = 0;  // Playing wakes a sleeping pet.
+  menuCenterAccelerationX = accelerationX;
+  menuCenterAccelerationY = accelerationY;
+  dropNewStar();
+}
+
+// The reward is given once, only when a round really finishes.
+void finishGame() {
+  gameOver = true;
+  newBest = gameScore > bestScore;
+  if (newBest) {
+    bestScore = gameScore;
+  }
+  if (gameScore > 0) {
+    changePet(min(gameScore, GAME_MAX_JOY_REWARD), GAME_ENERGY_COST, 0);
+    addXp(gameScore);
+  }
+  savePet();
+}
+
+void updateGame() {
+  if (gameOver) {
+    return;
+  }
+  lastActivityAt = millis();
+
+  float xTilt;
+  float yTilt;
+  readTilt(xTilt, yTilt);
+  const float targetX = SCREEN_WIDTH / 2 + (xTilt / MENU_TILT_LIMIT) * SCREEN_WIDTH * 0.75f;
+  basketX += (targetX - basketX) * 0.35f;
+  basketX = constrain(basketX, BASKET_WIDTH / 2.0f, SCREEN_WIDTH - BASKET_WIDTH / 2.0f);
+
+  starY += min(GAME_START_SPEED + gameScore * GAME_SPEED_PER_STAR, GAME_MAX_SPEED);
+  if (starY < BASKET_Y - 2) {
+    return;
+  }
+  if (fabsf(starX - basketX) <= BASKET_WIDTH / 2.0f + 3.0f) {
+    gameScore++;
+  } else if (--gameLives <= 0) {
+    finishGame();
+    return;
+  }
+  dropNewStar();
+}
+
+void sleepScreen() {
+  screenAsleep = true;
+  currentView = PET_VIEW;
+  restingX = accelerationX;
+  restingY = accelerationY;
+  restingZ = accelerationZ;
+  display.ssd1306_command(SSD1306_DISPLAYOFF);
+}
+
+void wakeScreen() {
+  screenAsleep = false;
+  lastActivityAt = millis();
+  display.ssd1306_command(SSD1306_DISPLAYON);
+}
+
+void updateScreenSleep() {
+  if (screenAsleep) {
+    // Picking Starbie up wakes it, just like pressing a button does.
+    if (mpuFound && fabsf(accelerationX - restingX) + fabsf(accelerationY - restingY) +
+                    fabsf(accelerationZ - restingZ) > 4.0f) {
+      wakeScreen();
     }
+    return;
+  }
+  const uint32_t sleepAfter = SLEEP_TIMES_MS[settings.autoSleep];
+  if (sleepAfter != 0 && millis() - lastActivityAt >= sleepAfter) {
+    sleepScreen();
+  }
+}
+
+void updateNeeds() {
+  const uint32_t now = millis();
+  if (!settings.needs || isNapping()) {
+    lastNeedsAt = now;  // No needs while switched off or asleep.
+    return;
+  }
+  if (now - lastNeedsAt >= NEEDS_INTERVAL_MS) {
+    lastNeedsAt = now;
+    changePet(-1, -1, -1);
+    savePet();
+  }
+}
+
+void changeSelectedSetting() {
+  if (selectedSetting == 0) {
+    settings.brightness = (settings.brightness + 1) % 3;
+    applyBrightness();
+  } else if (selectedSetting == 1) {
+    settings.autoSleep = (settings.autoSleep + 1) % 3;
+  } else if (selectedSetting == 2) {
+    settings.needs = !settings.needs;
+  } else {
+    settings.moodLight = !settings.moodLight;
+  }
+  saveSettings();
+}
+
+void handleButtonOne(ButtonEvent event) {
+  if (event == HOLD_EVENT) {
+    if (currentView == PET_VIEW) {
+      startGame();
+    }
+    return;
+  }
+  if (currentView == MENU_VIEW) {
+    chooseMenuItem();
+  } else if (currentView == GAME_VIEW) {
+    if (gameOver) {
+      startGame();
+    }
+  } else if (currentView == SETTINGS_VIEW) {
+    changeSelectedSetting();
+  } else {
+    openMenu();
+  }
+}
+
+void handleButtonTwo(ButtonEvent event) {
+  if (event == HOLD_EVENT) {
+    if (currentView == SETTINGS_VIEW) {
+      currentView = PET_VIEW;
+    } else if (currentView != GAME_VIEW) {
+      selectedSetting = 0;
+      currentView = SETTINGS_VIEW;
+    }
+    return;
+  }
+  if (currentView == SETTINGS_VIEW) {
+    selectedSetting = (selectedSetting + 1) % SETTING_COUNT;
+  } else if (currentView == STATS_VIEW) {
+    currentView = LEVEL_VIEW;
+  } else if (currentView == LEVEL_VIEW || currentView == GAME_VIEW) {
+    currentView = PET_VIEW;
+  } else {
+    currentView = STATS_VIEW;
+  }
+}
+
+void handleButtons() {
+  const ButtonEvent one = readButton(buttonOne);
+  const ButtonEvent two = readButton(buttonTwo);
+  const bool oneDown = buttonOne.stableState == LOW;
+  const bool twoDown = buttonTwo.stableState == LOW;
+  if (oneDown || twoDown || one != NO_EVENT || two != NO_EVENT) {
+    lastActivityAt = millis();
   }
 
-  if (wasPressed(buttonTwo)) {
-    // Button 2 never changes the pet. It only lets you peek at the values.
-    currentView = currentView == STATS_VIEW ? PET_VIEW : STATS_VIEW;
+  if (screenAsleep) {
+    if ((oneDown && !buttonOne.handled) || (twoDown && !buttonTwo.handled)) {
+      wakeScreen();
+      buttonOne.handled = true;  // The press that wakes Starbie does nothing else.
+      buttonTwo.handled = true;
+    }
+    return;
+  }
+
+  // Both buttons together switch the screen off.
+  if (oneDown && twoDown && !buttonOne.handled && !buttonTwo.handled) {
+    buttonOne.handled = true;
+    buttonTwo.handled = true;
+    sleepScreen();
+    return;
+  }
+
+  if (one != NO_EVENT) {
+    handleButtonOne(one);
+  }
+  if (two != NO_EVENT) {
+    handleButtonTwo(two);
   }
 }
 
@@ -555,6 +854,30 @@ void drawPet() {
     drawSleepZs(now, petX, petY);
   }
   drawHearts(now, petX, petY);
+
+  // Starbie tells you what it needs, in the same order as the mood light.
+  const char *mood = nullptr;
+  if (pet.fullness <= 25) {
+    mood = "hungry...";
+  } else if (pet.energy <= 25) {
+    mood = "sleepy...";
+  } else if (pet.joy <= 25) {
+    mood = "bored...";
+  }
+  if (now < levelUpEndsAt) {
+    display.setTextSize(2);
+    display.setTextColor(SSD1306_WHITE);
+    const int level = petLevel();
+    display.setCursor(level < 10 ? 16 : 10, 2);
+    display.print("LEVEL ");
+    display.print(level);
+    display.print("!");
+  } else if (mood != nullptr && !isNapping()) {
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(2, 2);
+    display.print(mood);
+  }
 }
 
 void drawMenuItem(int item) {
@@ -629,9 +952,105 @@ void drawStats() {
   }
 }
 
+void drawLevel() {
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(2);
+  display.setCursor(4, 4);
+  display.print("LEVEL ");
+  display.print(petLevel());
+  display.setTextSize(1);
+  display.drawRect(4, 26, 120, 8, SSD1306_WHITE);
+  display.fillRect(5, 27, map(xp % XP_PER_LEVEL, 0, XP_PER_LEVEL, 0, 118), 6, SSD1306_WHITE);
+  display.setCursor(4, 39);
+  display.print("XP ");
+  display.print(xp % XP_PER_LEVEL);
+  display.print("/");
+  display.print(XP_PER_LEVEL);
+  display.setCursor(4, 53);
+  display.print("BEST CATCH ");
+  display.print(bestScore);
+}
+
+void drawGame() {
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  if (gameOver) {
+    display.setTextSize(2);
+    display.setCursor(10, 2);
+    display.print("GAME OVER");
+    display.setTextSize(1);
+    display.setCursor(10, 24);
+    display.print("STARS ");
+    display.print(gameScore);
+    display.setCursor(70, 24);
+    if (newBest) {
+      display.print("NEW BEST!");
+    } else {
+      display.print("BEST ");
+      display.print(bestScore);
+    }
+    display.setCursor(10, 42);
+    display.print("1: AGAIN");
+    display.setCursor(10, 53);
+    display.print("2: BACK");
+    return;
+  }
+
+  display.setTextSize(1);
+  display.setCursor(0, 0);
+  display.print(gameScore);
+  for (int life = 0; life < gameLives; life++) {
+    drawHeart(SCREEN_WIDTH - 5 - life * 10, 0);
+  }
+  if (!mpuFound) {
+    display.setCursor(22, 28);
+    display.print("NO TILT SENSOR");
+  }
+  drawSparkle(static_cast<int>(starX), static_cast<int>(starY));
+  display.drawCircle(static_cast<int>(starX), static_cast<int>(starY), 1, SSD1306_WHITE);
+  const int left = static_cast<int>(basketX) - BASKET_WIDTH / 2;
+  display.fillRect(left, BASKET_Y + 3, BASKET_WIDTH, 2, SSD1306_WHITE);
+  display.fillRect(left, BASKET_Y - 1, 2, 5, SSD1306_WHITE);
+  display.fillRect(left + BASKET_WIDTH - 2, BASKET_Y - 1, 2, 5, SSD1306_WHITE);
+}
+
+void drawSettings() {
+  display.clearDisplay();
+  display.setTextSize(1);
+  const char *const values[SETTING_COUNT] = {
+    BRIGHTNESS_NAMES[settings.brightness],
+    SLEEP_NAMES[settings.autoSleep],
+    ON_OFF_NAMES[settings.needs],
+    ON_OFF_NAMES[settings.moodLight],
+  };
+  for (int row = 0; row < SETTING_COUNT; row++) {
+    const int y = 2 + row * 13;
+    if (row == selectedSetting) {
+      display.fillRoundRect(0, y - 2, SCREEN_WIDTH, 12, 3, SSD1306_WHITE);
+      display.setTextColor(SSD1306_BLACK);
+    } else {
+      display.setTextColor(SSD1306_WHITE);
+    }
+    display.setCursor(6, y);
+    display.print(SETTING_NAMES[row]);
+    display.setCursor(80, y);
+    display.print(values[row]);
+  }
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(6, 55);
+  display.print("HOLD 2: BACK");
+}
+
 void drawCurrentView() {
   if (currentView == MENU_VIEW) {
     drawMenu();
+  } else if (currentView == LEVEL_VIEW) {
+    drawLevel();
+  } else if (currentView == GAME_VIEW) {
+    drawGame();
+  } else if (currentView == SETTINGS_VIEW) {
+    drawSettings();
   } else if (currentView == STATS_VIEW) {
     drawStats();
   } else {
@@ -659,6 +1078,9 @@ void setup() {
     }
   }
 
+  display.setRotation(SCREEN_ROTATION);
+  applyBrightness();
+
   mpuFound = mpu.begin(MPU6050_ADDRESS, &Wire);
   if (mpuFound) {
     mpu.setAccelerometerRange(MPU6050_RANGE_8_G);
@@ -673,6 +1095,9 @@ void setup() {
     dhtFound = true;
   }
 
+  randomSeed(esp_random());
+  lastActivityAt = millis();
+  lastNeedsAt = millis();
   drawCurrentView();
 }
 
@@ -681,10 +1106,19 @@ void loop() {
   updateDht();
   updatePetTimers();
   handleButtons();
+  updateNeeds();
+  updateScreenSleep();
   updateRgbLed();
+
+  if (screenAsleep) {
+    delay(30);  // Nothing to draw while the screen is off.
+    return;
+  }
 
   if (currentView == MENU_VIEW) {
     updateMenuBall();
+  } else if (currentView == GAME_VIEW) {
+    updateGame();
   } else {
     checkForShake();
   }

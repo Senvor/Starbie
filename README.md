@@ -82,14 +82,37 @@ The RGB LED is common anode (tied to 3.3V), so the firmware drives a colour LOW 
 
 ### Controls
 
-Starbie has two buttons.
+Starbie has two buttons. Each one does something different when you tap it and when you hold it.
 
-| Button | Pin | What it does |
+| Where you are | Tap Button 1 (SW1) | Hold Button 1 | Tap Button 2 (SW2) | Hold Button 2 |
+|---|---|---|---|---|
+| Pet | Open the menu | Play Star Catch | Stats | Settings |
+| Menu | Confirm the choice | - | Stats | Settings |
+| Stats and level | Open the menu | - | Next page | Settings |
+| Star Catch | Play again (after game over) | - | Back to the pet | - |
+| Settings | Change the value | - | Next setting | Back to the pet |
+
+- **Both buttons together** turn the screen off. Press any button or pick Starbie up to wake it.
+- **Shake** Starbie on the pet screen to play with it.
+
+Both buttons are debounced in software (30 ms), and a hold is 0.7 seconds.
+
+### Star Catch
+
+Hold **Button 1** to start. Tilt Starbie to slide the basket and catch the falling stars. They get faster with every catch, and three misses end the round. Finishing a round gives joy and XP but costs 5 energy, and your best score is saved.
+
+### Levels
+
+Every menu action gives 2 XP and every star you catch gives 1 XP. Each level takes 25 XP. Your level, XP and best score are on the second stats page.
+
+### Settings
+
+| Setting | Choices | What it does |
 |---|---|---|
-| Button 1 (SW1) | GPIO4 (XIAO D2) | Opens the radial menu. While the menu is open, it confirms the highlighted action. |
-| Button 2 (SW2) | GPIO5 (XIAO D3) | Shows or hides the stats screen. It never changes the pet. |
-
-Both buttons are debounced in software (30 ms).
+| BRIGHT | LOW, MID, MAX | Screen brightness |
+| SLEEP | OFF, 1 MIN, 5 MIN | Turns the screen off when nothing happens |
+| NEEDS | OFF, ON | When ON, every stat drops by 1 every 5 minutes, so Starbie needs looking after |
+| LIGHT | OFF, ON | The mood LED |
 
 ### Tilt menu
 
@@ -97,9 +120,9 @@ Both buttons are debounced in software (30 ms).
 2. Tilt Starbie. The MPU6050 accelerometer moves a ball around the screen. The screen is split into four sectors by two diagonal lines: **NAP** (top), **PLAY** (right), **FEED** (bottom) and **PET** (left).
 3. The sector in the direction you tilt is highlighted. A small dead zone in the middle means nothing is highlighted until you tilt past it.
 4. Press **Button 1** again to confirm. If nothing is highlighted, nothing happens and the menu stays open.
-5. Pressing **Button 2** while the menu is open leaves the menu without choosing anything and shows the stats screen instead.
+5. Tapping **Button 2** while the menu is open leaves the menu without choosing anything and shows the stats screen instead.
 
-Which physical tilt direction moves the ball to which sector depends on how the MPU6050 is mounted. If the ball moves the wrong way, change `SWAP_MPU_AXES`, `MENU_X_DIRECTION` or `MENU_Y_DIRECTION` at the top of `Starbie.ino`.
+Which physical tilt direction moves the ball to which sector depends on how the MPU6050 is mounted. If the ball moves the wrong way, change `SWAP_MPU_AXES`, `MENU_X_DIRECTION` or `MENU_Y_DIRECTION` at the top of `Starbie.ino`. If the picture is upside down, change `SCREEN_ROTATION`.
 
 Each action changes the pet's three stats (each stays between 0 and 100):
 
@@ -112,7 +135,7 @@ Each action changes the pet's three stats (each stays between 0 and 100):
 
 **Shake:** on the pet screen, shaking Starbie gives +5 joy, −2 energy and −1 fullness, wakes a sleeping pet, and has a 0.65 second cooldown. Shaking does nothing while the menu or stats screen is open.
 
-Stats are saved to flash after every action and every shake, so Starbie remembers them after a reset. Stats do not drain over time; they only change when you use the menu or shake Starbie.
+Stats are saved to flash after every action and every shake, so Starbie remembers them after a reset. Stats only drain over time if you turn NEEDS on in the settings.
 
 ### Status LED
 
@@ -129,7 +152,7 @@ If more than one stat is low, the first row that matches wins (yellow, then blue
 
 ### Stats screen
 
-Press **Button 2** to see Starbie's JOY, ENERGY and FULL bars with their numbers, plus the room temperature (°C) and humidity (%) from the DHT11. If the DHT11 has not produced a reading yet, the screen shows `--`. The temperature and humidity are display-only; they do not affect the pet or the LED.
+Tap **Button 2** to see Starbie's JOY, ENERGY and FULL bars with their numbers, plus the room temperature (°C) and humidity (%) from the DHT11. If the DHT11 has not produced a reading yet, the screen shows `--`. The temperature and humidity are display-only; they do not affect the pet or the LED.
 
 ## Getting Started
 
