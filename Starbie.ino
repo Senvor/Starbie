@@ -128,14 +128,17 @@ const uint16_t PET_HOP_MS = 450;
 const int PET_HOP_HEIGHT = 12;
 
 // --- Shake physics --------------------------------------------------------
-// A shake throws Starbie around the screen. The pull on it comes from the real
+// Tilting or shaking the board throws Starbie and its toy ball around. The pull on it comes from the real
 // motion sensor, so it falls towards whichever side you hold downwards.
 const float PHYSICS_STRENGTH = 55.0f;     // Bigger makes every shake wilder.
 const float PHYSICS_FLOOR_PULL = 3.0f;    // Lets it land when the board is flat.
 const float PHYSICS_BOUNCE = 0.72f;       // 0 is a sandbag, 1 is a rubber ball.
 const float PHYSICS_MAX_SPEED = 420.0f;   // Pixels per second.
-const uint16_t TUMBLE_MIN_MS = 1200;      // Keeps tumbling this long after a shake...
-const uint16_t TUMBLE_MAX_MS = 4000;      // ...and never longer than this.
+const float TIP_OVER_TILT = 3.2f;         // Tilt this far and Starbie slides off its feet.
+const float STAND_UP_TILT = 2.0f;         // Closer to level than this, it stands up again.
+const uint16_t TUMBLE_MIN_MS = 1200;      // Keeps tumbling at least this long after a shake.
+const uint16_t LEVEL_BEFORE_STANDING_MS = 350;
+const uint16_t BONK_COMBO_MS = 2500;      // The bonk counter restarts after this pause.
 const uint16_t TUMBLE_LAND_MS = 350;      // Getting back on its feet.
 const uint16_t DIZZY_MS = 1800;
 
@@ -314,6 +317,8 @@ float tumbleSpin = 0.0f;            // Radians per second.
 int bonkCount = 0;
 uint32_t lastBonkAt = 0;
 uint32_t landingStartedAt = 0;
+uint32_t levelSince = 0;
+bool gotFurious = false;
 uint32_t dizzyUntil = 0;
 uint32_t angryUntil = 0;
 
@@ -324,6 +329,14 @@ struct Spark {
   float speedY;
   uint32_t endsAt;
 };
+// A toy ball that always lies around on the home screen.
+const float TOY_RADIUS = 4.0f;
+float toyX = 100.0f;
+float toyY = 20.0f;
+float toySpeedX = 0.0f;
+float toySpeedY = 0.0f;
+uint32_t toyFreeUntil = 0;  // Squeezed out: it may slip past the pet until then.
+
 const int SPARK_COUNT = 16;
 Spark sparks[SPARK_COUNT];
 int nextSpark = 0;
@@ -637,6 +650,13 @@ void updatePetTimers() {
     petHopStartedAt = now;
   }
   if (sceneStartedAt != 0 && now - sceneStartedAt >= sceneDuration()) {
+    if (scene == CHASE_REACTION) {  // The ball from the game becomes the toy again.
+      toyX = lastDrawnPetX + 16;
+      toyY = 16.0f;
+      toySpeedX = petFacing * 70.0f;
+      toySpeedY = -40.0f;
+      toyFreeUntil = now + 300;
+    }
     sceneStartedAt = 0;
     petX = lastDrawnPetX;  // Carry on walking from where the scene ended.
     walkDirection = petFacing;
@@ -718,7 +738,7 @@ void stopTumble() {
   }
 }
 
-void startTumble() {
+void startTumble(bool shaken) {
   if (tumbling) {
     landingStartedAt = 0;  // Shaken again while getting up.
     return;
@@ -731,19 +751,25 @@ void startTumble() {
   tumbling = true;
   tumbleX = petX + 16;
   tumbleY = SCREEN_HEIGHT - 16;
-  tumbleSpeedX = random(-120, 121);
-  tumbleSpeedY = -200.0f;  // A little kick off the floor.
+  tumbleSpeedX = shaken ? random(-120, 121) : 0.0f;
+  tumbleSpeedY = shaken ? -200.0f : 0.0f;  // A shake kicks it off the floor.
   tumbleAngle = 0.0f;
   tumbleSpin = 0.0f;
   bonkCount = 0;
+  gotFurious = false;
   landingStartedAt = 0;
+  levelSince = 0;
 }
 
 void bonk(float wallX, float wallY, float impact) {
   if (impact < 60.0f) {
     return;  // Just resting or rolling along the wall.
   }
+  if (millis() - lastBonkAt > BONK_COMBO_MS) {
+    bonkCount = 0;
+  }
   bonkCount++;
+  gotFurious = gotFurious || bonkCount >= ANGRY_BONKS;
   lastBonkAt = millis();
   for (int i = 0; i < 4; i++) {
     Spark &spark = sparks[nextSpark];
@@ -765,10 +791,18 @@ void bounce(float &into, float &along, float spinDirection) {
   into *= -PHYSICS_BOUNCE;
 }
 
+// The pull of gravity (and of every jolt) on the screen: +x right, +y down.
+float pullX() {
+  return accelerationX * MENU_X_DIRECTION;
+}
+
+float pullY() {
+  return accelerationY * MENU_Y_DIRECTION + PHYSICS_FLOOR_PULL;
+}
+
 void stepTumble(float seconds) {
-  tumbleSpeedX += accelerationX * MENU_X_DIRECTION * PHYSICS_STRENGTH * seconds;
-  tumbleSpeedY += (accelerationY * MENU_Y_DIRECTION + PHYSICS_FLOOR_PULL) *
-                  PHYSICS_STRENGTH * seconds;
+  tumbleSpeedX += pullX() * PHYSICS_STRENGTH * seconds;
+  tumbleSpeedY += pullY() * PHYSICS_STRENGTH * seconds;
   tumbleSpeedX = constrain(tumbleSpeedX, -PHYSICS_MAX_SPEED, PHYSICS_MAX_SPEED);
   tumbleSpeedY = constrain(tumbleSpeedY, -PHYSICS_MAX_SPEED, PHYSICS_MAX_SPEED);
   tumbleSpin *= 1.0f - 0.6f * seconds;
@@ -797,16 +831,26 @@ void stepTumble(float seconds) {
 }
 
 void updateTumble() {
+  const uint32_t now = millis();
+  const float sideways = fabsf(pullX());
   if (!tumbling) {
+    // Tilting the board far enough makes a standing Starbie slide or fall.
+    if (mpuFound && !isNapping() && sceneStartedAt == 0 &&
+        (sideways > TIP_OVER_TILT || pullY() < -1.0f)) {
+      startTumble(false);
+    }
     return;
   }
-  const uint32_t now = millis();
+
+  const bool level = sideways < STAND_UP_TILT && pullY() > 0.0f;
   if (landingStartedAt != 0) {
     if (now - landingStartedAt >= TUMBLE_LAND_MS) {
       stopTumble();
-      dizzyUntil = now + DIZZY_MS;
-      if (bonkCount >= ANGRY_BONKS) {
-        angryUntil = dizzyUntil + ANGRY_MS;  // First dizzy, then furious.
+      if (now - lastBonkAt < BONK_COMBO_MS && bonkCount >= 4) {
+        dizzyUntil = now + DIZZY_MS;
+      }
+      if (gotFurious) {
+        angryUntil = max(now, dizzyUntil) + ANGRY_MS;  // First dizzy, then furious.
       }
     }
     return;
@@ -817,11 +861,81 @@ void updateTumble() {
     stepTumble(frameMs / 4000.0f);
   }
 
-  const uint32_t sinceShake = now - lastShakeAt;
+  // It only gets up once it has stopped moving and the board is level again.
   const bool calm = fabsf(tumbleSpeedX) + fabsf(tumbleSpeedY) < 45.0f;
-  if ((sinceShake > TUMBLE_MIN_MS && calm) || sinceShake > TUMBLE_MAX_MS) {
+  if (!level || !calm || now - lastShakeAt < TUMBLE_MIN_MS) {
+    levelSince = now;
+  } else if (now - levelSince >= LEVEL_BEFORE_STANDING_MS) {
     landingStartedAt = now;
     tumbleAngle = remainderf(tumbleAngle, 2.0f * PI);  // Turn back the short way.
+  }
+}
+
+void stepToy(float seconds) {
+  toySpeedX += pullX() * PHYSICS_STRENGTH * seconds;
+  toySpeedY += pullY() * PHYSICS_STRENGTH * seconds;
+  toySpeedX *= 1.0f - 0.5f * seconds;  // It rolls to a stop after a while.
+  toySpeedX = constrain(toySpeedX, -PHYSICS_MAX_SPEED, PHYSICS_MAX_SPEED);
+  toySpeedY = constrain(toySpeedY, -PHYSICS_MAX_SPEED, PHYSICS_MAX_SPEED);
+  toyX += toySpeedX * seconds;
+  toyY += toySpeedY * seconds;
+
+  // Bump into Starbie. Both are treated as round.
+  const float petCenterX = tumbling ? tumbleX : petX + 16;
+  const float petCenterY = tumbling ? tumbleY : SCREEN_HEIGHT - 16;
+  float awayX = toyX - petCenterX;
+  float awayY = toyY - petCenterY;
+  const float distance = max(0.1f, sqrtf(awayX * awayX + awayY * awayY));
+  const float overlap = TUMBLE_RADIUS + TOY_RADIUS - distance;
+  if (overlap > 0.0f && millis() >= toyFreeUntil) {
+    awayX /= distance;
+    awayY /= distance;
+    toyX += awayX * overlap;
+    toyY += awayY * overlap;
+    const float petSpeedX = tumbling ? tumbleSpeedX : 0.0f;
+    const float petSpeedY = tumbling ? tumbleSpeedY : 0.0f;
+    const float closing = (toySpeedX - petSpeedX) * awayX + (toySpeedY - petSpeedY) * awayY;
+    if (closing < 0.0f) {
+      const float push = -closing * (1.0f + PHYSICS_BOUNCE);
+      toySpeedX += awayX * push * 0.85f;  // The ball is much lighter than Starbie.
+      toySpeedY += awayY * push * 0.85f;
+      if (tumbling) {
+        tumbleSpeedX -= awayX * push * 0.15f;
+        tumbleSpeedY -= awayY * push * 0.15f;
+      }
+    }
+    const bool standing = !tumbling && !isNapping();
+    if (standing && awayX * walkDirection > 0.5f && fabsf(toySpeedX) < 40.0f) {
+      toySpeedX = walkDirection * 95.0f;  // Walking into the ball kicks it away.
+      toySpeedY = -110.0f;
+    }
+    const bool outside = toyX < TOY_RADIUS - 1 || toyX > SCREEN_WIDTH - TOY_RADIUS ||
+                         toyY < TOY_RADIUS - 1 || toyY > SCREEN_HEIGHT - TOY_RADIUS;
+    if (outside) {  // Squeezed against a wall: let it pop out past Starbie.
+      toyFreeUntil = millis() + 500;
+      toySpeedX = toyX < SCREEN_WIDTH / 2 ? 130.0f : -130.0f;
+      toySpeedY = pullY() > 0.0f ? -230.0f : 230.0f;
+    }
+  }
+
+  const float right = SCREEN_WIDTH - 1 - TOY_RADIUS;
+  const float floorY = SCREEN_HEIGHT - 1 - TOY_RADIUS;
+  if ((toyX < TOY_RADIUS && toySpeedX < 0.0f) || (toyX > right && toySpeedX > 0.0f)) {
+    toySpeedX *= -PHYSICS_BOUNCE;
+  }
+  if ((toyY < TOY_RADIUS && toySpeedY < 0.0f) || (toyY > floorY && toySpeedY > 0.0f)) {
+    toySpeedY = fabsf(toySpeedY) < 14.0f ? 0.0f : toySpeedY * -PHYSICS_BOUNCE;
+  }
+  toyX = constrain(toyX, TOY_RADIUS, right);
+  toyY = constrain(toyY, TOY_RADIUS, floorY);
+}
+
+void updateToy() {
+  if (sceneStartedAt != 0) {
+    return;  // The scenes have the screen to themselves.
+  }
+  for (int i = 0; i < 4; i++) {
+    stepToy(frameMs / 4000.0f);
   }
 }
 
@@ -839,7 +953,7 @@ void checkForShake() {
     lastShakeAt = now;
     lastActivityAt = now;
     nappingUntil = 0;  // A shake wakes a sleeping pet right away.
-    startTumble();
+    startTumble(true);
     changePet(SHAKE_JOY_CHANGE, SHAKE_ENERGY_CHANGE, SHAKE_FULLNESS_CHANGE);
     savePet();
   }
@@ -1458,7 +1572,8 @@ void drawTumble(uint32_t now) {
       display.fillRect(static_cast<int>(spark.x), static_cast<int>(spark.y), 2, 2, SSD1306_WHITE);
     }
   }
-  if (bonkCount > 0) {
+  drawBall(static_cast<int>(toyX), static_cast<int>(toyY));
+  if (bonkCount > 0 && now - lastBonkAt < BONK_COMBO_MS) {
     display.setTextSize(1);
     display.setTextColor(SSD1306_WHITE, SSD1306_BLACK);
     display.setCursor(2, 2);
@@ -1544,6 +1659,9 @@ void drawPet() {
     drawPatScene(sceneAge, now);
   } else {
     drawWalkingPet(now);
+  }
+  if (!inScene) {
+    drawBall(static_cast<int>(toyX), static_cast<int>(toyY));
   }
   if (inScene) {
     return;  // Keep the sky clear for the cookie, the ball and the hand.
@@ -1818,6 +1936,7 @@ void loop() {
   }
   if (currentView == PET_VIEW) {
     updateTumble();
+    updateToy();
   } else {
     stopTumble();
   }

@@ -133,6 +133,8 @@ Each action changes the pet's three stats (each stays between 0 and 100):
 | FEED | +3 | +2 | +18 | A cookie drops in and Starbie eats it bite by bite, then hops happily |
 | PET | +7 | 0 | 0 | A hand strokes Starbie's head while hearts float up |
 
+**Tilt:** the home screen has real physics. Tilt Starbie far enough and it slides off its feet and rolls to whichever side is down, then stands up again when you hold it level. A toy ball lies around too: it rolls with the tilt, bounces off the walls and off Starbie, and gets kicked when Starbie walks into it.
+
 **Shake:** on the pet screen, shaking Starbie gives +5 joy, −2 energy and −1 fullness, wakes a sleeping pet, and has a 0.65 second cooldown. Starbie also goes flying: it falls towards whichever side is really down, bounces off the walls, spins when it rubs along them, counts its bonks, and ends up dizzy. Ten bonks in one go make it angry: it stomps around with steam coming out for 15 seconds, or until you pick any menu action to calm it down. The `PHYSICS_` settings at the top of `Starbie.ino` change how wild it is. Shaking does nothing while the menu or stats screen is open.
 
 Stats are saved to flash after every action and every shake, so Starbie remembers them after a reset. Stats only drain over time if you turn NEEDS on in the settings.
