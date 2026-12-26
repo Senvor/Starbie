@@ -1,0 +1,2 @@
+import {build} from 'esbuild';import fs from 'fs';
+const r=await build({entryPoints:['flasher-source.js'],bundle:true,minify:true,format:'esm',target:'chrome100',outfile:'../../docs/install/flasher.js',legalComments:'inline',metafile:true,supported:{'dynamic-import':true},plugins:[{name:'c3',setup(b){b.onLoad({filter:/stub_flasher.*\.json$/},a=>a.path.endsWith('/esp32c3.json')?null:{contents:'{}',loader:'json'})}}]});

@@ -13,7 +13,6 @@
 <meta name="twitter:image" content="https://starbie.senvor.dev/og.jpg">
 <meta name="theme-color" content="#101311">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
-<script type="module" src="tools/install-button.js"></script>
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#101311;color:#f3f1e6;font:18px/1.6 "Atkinson Hyperlegible",system-ui,sans-serif}
@@ -24,6 +23,7 @@ button{font:700 1.2rem "Atkinson Hyperlegible",system-ui,sans-serif;background:#
 button:active{transform:translateY(5px);box-shadow:0 1px 0 #c98f00}
 :focus-visible{outline:3px solid #f3f1e6;outline-offset:3px}
 progress{width:100%;height:18px;accent-color:#ffc928}
+#panel,#help,details{margin:24px 0}#step{font-weight:700}h2{font-size:1.25rem}#help{border-left:6px solid #ffc928;padding:2px 20px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;max-height:260px;overflow:auto}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -31,25 +31,29 @@ progress{width:100%;height:18px;accent-color:#ffc928}
 <h1>Install Starbie</h1>
 <p>Put the newest code on your Starbie without the Arduino IDE. Use Chrome or Edge on a computer.</p>
 <ol>
-<li>Close the Arduino Serial Monitor, then plug Starbie in with a USB cable.</li>
+<li>Close the Arduino IDE and any other Starbie tabs, then plug Starbie in with a USB cable.</li>
 <li>Press the button and pick <b>USB JTAG/serial debug unit</b>.</li>
-<li>Choose <b>Install Starbie</b>. Leave <b>Erase device</b> unticked to keep your level, best score and Wi-Fi.</li>
-<li>Wait about a minute, then press the small reset button on the board, or unplug it and plug it back in.</li>
+<li>Wait about a minute, then unplug Starbie and plug it back in.</li>
 </ol>
-<div id="getting"><progress id="bar" max="100" value="0" aria-label="Download progress"></progress><p id="got" role="status">Getting Starbie's newest code…</p><button id="again" type="button" hidden>Try again</button></div>
-<esp-web-install-button hidden>
-<button slot="activate">Install on my Starbie</button>
-<p slot="unsupported"><b>This browser can't install over USB.</b> Open this page in Chrome or Edge on a computer.</p>
-<p slot="not-allowed"><b>This page needs https to use USB.</b> Open <a href="https://starbie.senvor.dev/install/">the secure version</a>.</p>
-</esp-web-install-button>
-<p><b>Stuck, or does it keep disconnecting?</b> Unplug it, hold the tiny <b>B</b> button on the XIAO, plug it in while holding B, then let go after 3 seconds. Reload this page and install again.</p>
+<p>Starbie keeps its level, best score and Wi-Fi.</p>
+<div id="panel"><p id="step" role="status">Getting Starbie's newest code…</p><progress id="bar" max="100" value="0" aria-label="Progress"></progress></div>
+<div id="help" hidden><h2>Restart Starbie in install mode</h2><ol><li>Unplug the USB cable.</li><li>Hold the tiny <b>B</b> button on the XIAO.</li><li>Plug it back in while holding B, count to 3, then let go.</li></ol><p>The install carries on by itself.</p><p id="busy" hidden><b>Something else is using Starbie.</b> Close the Arduino IDE and any other Starbie tabs first.</p></div>
+<button id="go" type="button" hidden>Install on my Starbie</button>
+<details id="details"><summary>Details</summary><pre id="log"></pre></details>
 <p>It works on the XIAO ESP32-C3 wired like <a href="https://github.com/Senvor/Starbie">Starbie's board</a>. When it's done, go to the <a href="../">remote</a>.</p>
 </main>
-<script>
-'use strict';
+<script type="module">
+import {install} from './flasher.js?v=1';
 // Everything is downloaded and checked before the button shows up, so a slow or
 // dropped connection can't freeze an install halfway.
 const byId = id => document.getElementById(id);
+let files = null, action = null;
+const log = text => { byId('log').textContent = (byId('log').textContent + text.trimEnd() + '\n').slice(-6000); };
+const step = text => { byId('step').textContent = text; log('> ' + text); };
+const progress = value => { byId('bar').value = value; };
+const offer = (label, next) => { action = next; byId('go').textContent = label; byId('go').hidden = false; };
+const help = (on, busy) => { byId('help').hidden = !on; byId('busy').hidden = !busy; byId('bar').hidden = on; };
+
 async function download(name, version, report) {
   for (let attempt = 1; ; attempt++) {
     const stop = new AbortController(); let quiet;
@@ -61,28 +65,39 @@ async function download(name, version, report) {
       const reader = answer.body.getReader(), pieces = []; let size = 0;
       for (;;) { const {value, done} = await reader.read(); if (done) break; heard(); pieces.push(value); size += value.length; report(size); }
       clearTimeout(quiet); return new Blob(pieces);
-    } catch (error) { clearTimeout(quiet); report(0); if (attempt >= 5) throw error; byId('got').textContent = 'The connection dropped. Trying again…'; await new Promise(done => setTimeout(done, 1500)); }
+    } catch (error) { clearTimeout(quiet); report(0); if (attempt >= 5) throw error; log(name + ': connection dropped, trying again'); await new Promise(done => setTimeout(done, 1500)); }
   }
 }
 async function prepare() {
-  byId('again').hidden = true; byId('got').textContent = "Getting Starbie's newest code…";
+  byId('go').hidden = true; step("Getting Starbie's newest code…"); progress(0);
   try {
     const info = await (await fetch('files.json?t=' + Date.now(), {cache: 'no-store'})).json();
     const total = info.files.reduce((sum, file) => sum + file.size, 0), sizes = info.files.map(() => 0);
-    const parts = await Promise.all(info.files.map(async (file, i) => {
-      const packed = await download(file.name, info.version, size => { sizes[i] = size; const done = sizes.reduce((a, b) => a + b) / total * 100; byId('bar').value = done; byId('got').textContent = `Getting Starbie's newest code… ${Math.min(100, Math.round(done))}%`; });
-      const data = await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    files = await Promise.all(info.files.map(async (file, i) => {
+      const packed = await download(file.name, info.version, size => { sizes[i] = size; progress(sizes.reduce((a, b) => a + b) / total * 100); });
+      const data = new Uint8Array(await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
       const sum = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), b => b.toString(16).padStart(2, '0')).join('');
       if (sum !== file.sha256) throw new Error(file.name + ' arrived damaged');
-      return {path: URL.createObjectURL(new Blob([data])), offset: file.offset};
+      return {data, address: file.offset};
     }));
-    const manifest = {name: 'Starbie', version: info.version, new_install_prompt_erase: true, builds: [{chipFamily: 'ESP32-C3', improv: false, parts}]};
-    const button = document.querySelector('esp-web-install-button');
-    button.manifest = URL.createObjectURL(new Blob([JSON.stringify(manifest)], {type: 'application/json'}));
-    byId('getting').hidden = true; button.hidden = false;
-  } catch (error) { byId('got').textContent = "Couldn't download the code. Check your internet connection. (" + error.message + ')'; byId('again').hidden = false; }
+    step(`Version ${info.version} is ready to install.`); byId('bar').hidden = true; offer('Install on my Starbie', start);
+  } catch (error) { step("Couldn't download the code (" + error.message + '). Check your internet connection.'); offer('Try again', prepare); }
 }
-byId('again').onclick = prepare;
-customElements.whenDefined('esp-web-install-button').then(prepare);
+async function start() {
+  byId('go').hidden = true; byId('bar').hidden = false; progress(0); let awake;
+  const stay = event => event.preventDefault(); addEventListener('beforeunload', stay);
+  try {
+    awake = await navigator.wakeLock?.request('screen').catch(() => null);
+    await install(files, {step, log, help, progress: value => { progress(value); byId('step').textContent = `Installing… ${Math.floor(value)}%. Keep this tab open.`; }});
+    progress(100); step('Done! Unplug Starbie and plug it back in, without holding B.'); offer('Install again', start);
+  } catch (error) {
+    help(false); byId('bar').hidden = true;
+    if (error.name === 'NotFoundError') step("No board was picked. Press the button and choose USB JTAG/serial debug unit. If the list is empty, try another USB cable: some only charge.");
+    else { step("That didn't work: " + error.message + '.'); byId('details').open = true; }
+    offer('Try again', start);
+  } finally { awake?.release(); removeEventListener('beforeunload', stay); }
+}
+byId('go').onclick = () => action();
+if (navigator.serial) prepare(); else { byId('bar').hidden = true; step("This browser can't install over USB. Open this page in Chrome or Edge on a computer."); }
 </script>
 </body></html>
