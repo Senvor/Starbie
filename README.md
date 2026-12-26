@@ -117,7 +117,7 @@ Every menu action gives 2 XP and every star you catch gives 1 XP. Each level tak
 
 ### Phone remote, clock and weather
 
-[starbie.senvor.dev](https://starbie.senvor.dev) is a remote for Starbie. The page is in the `docs` folder and needs no server or account.
+[starbie.senvor.dev](https://starbie.senvor.dev) is a remote for Starbie. The page is in the `docs` folder and needs no server or account. You can also [install the ready-made code](https://starbie.senvor.dev/install/) from Chrome or Edge on a computer, without the Arduino IDE.
 
 - **On an Android phone**, open it in Chrome and connect by Bluetooth. You can feed, pet, play, shake and make Starbie say something.
 - **On a computer**, open it in Chrome or Edge and connect by USB. Close the Arduino Serial Monitor first, since only one program can use the port.
