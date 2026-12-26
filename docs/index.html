@@ -47,8 +47,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .screen{background:#1b4b78;border-radius:10px;padding:clamp(20px,4vw,34px) clamp(12px,2vw,18px);position:relative}
 .screen i{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--board);border:3px solid #cdbb84}
 .screen i:nth-of-type(1){left:7px;top:7px}.screen i:nth-of-type(2){right:7px;top:7px}.screen i:nth-of-type(3){left:7px;bottom:7px}.screen i:nth-of-type(4){right:7px;bottom:7px}
-.press{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px}.press[hidden]{display:none}.press .plain{flex:1;touch-action:none;user-select:none;-webkit-user-select:none}.press p{width:100%;margin:0;color:var(--dim);font-size:.95rem}
-select{font:inherit;width:100%;background:var(--raised);color:var(--silk);border:2px solid var(--line);border-radius:8px;padding:9px 12px;min-height:46px;margin-top:5px}.settings:disabled{opacity:.5}.settings .tick{margin:0}
+.press{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px}.press[hidden]{display:none}.cap{flex:1;border:0;cursor:pointer;background:#2b312c;border-radius:10px;padding:7px;color:#221b05;touch-action:none;user-select:none;-webkit-user-select:none}.cap span{display:grid;place-items:center;height:54px;background:var(--silk);border-radius:7px;font-weight:700;box-shadow:0 5px 0 #aaa794;transform:translateY(-2px);transition:transform .07s,box-shadow .07s}.cap:active span{transform:translateY(3px);box-shadow:none}
+.press p{width:100%;margin:0;color:var(--dim);font-size:.95rem}
+select{font:inherit;font-weight:400;width:100%;background:var(--raised);color:var(--silk);border:2px solid var(--line);border-radius:8px;padding:9px 12px;min-height:46px;margin-top:5px}.settings:disabled{opacity:.5}.settings .tick{margin:0}
+.join{margin-bottom:26px}.join[hidden]{display:none}.join p{color:var(--dim);margin-bottom:14px}.join button{width:100%;margin-bottom:10px}
+.connect{align-items:center;gap:18px}
+html:not(.linked) .needs,.linked .before{display:none}
+.before dl{display:grid;grid-template-columns:1fr 1fr;gap:22px clamp(20px,4vw,48px);margin:14px 0 0}.before dt{font-weight:700}.before dd{margin:2px 0 0;color:var(--dim)}
+#teachStatus{margin-top:14px}.good{color:var(--silk)!important}.good::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#38e05a;margin-right:9px}
 .teach{display:flex;flex-wrap:wrap;gap:12px}
 canvas{display:block;width:100%;image-rendering:pixelated;background:#000;border-radius:3px}
 .under{display:flex;align-items:center;gap:12px;margin:16px 0 22px;min-height:32px}
@@ -63,7 +69,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;background:#000;border
 .level{color:var(--dim);margin:2px 0 22px}
 .keys{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(8px,1.6vw,16px)}
 .key{border:0;cursor:pointer;background:var(--housing);border-radius:10px;padding:clamp(6px,1.1vw,10px);color:#2c2000;touch-action:manipulation}
-.key span{display:grid;place-items:center;height:clamp(58px,9vw,84px);background:var(--key);border-radius:7px;font-size:clamp(1rem,2.4vw,1.45rem);font-weight:700;box-shadow:0 6px 0 var(--key-side);transform:translateY(-3px);transition:transform .07s,box-shadow .07s}
+.key span{display:grid;place-items:center;height:clamp(58px,9vw,84px);background:var(--key);border-radius:7px;font-size:clamp(1.2rem,2.4vw,1.45rem);font-weight:700;box-shadow:0 6px 0 var(--key-side);transform:translateY(-3px);transition:transform .07s,box-shadow .07s}
 .key:active span,.key.down span{transform:translateY(3px);box-shadow:0 0 0 var(--key-side)}
 form{margin:0}
 label{display:block;font-weight:700;margin-bottom:5px}
@@ -71,41 +77,54 @@ input{width:100%;background:var(--raised);border:2px solid var(--line);border-ra
 input::placeholder{color:#8a9188}
 .say{display:flex;gap:10px;align-items:end;margin-top:24px}
 .say div{flex:1;min-width:0}
-section{margin-top:clamp(44px,7vw,76px)}
+section{margin-top:clamp(44px,5.5vw,64px)}
 .wifi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,4vw,48px)}
 fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 .tick{display:flex;gap:12px;align-items:center;margin-bottom:18px}.tick input{width:24px;height:24px;min-height:0;accent-color:var(--key);flex:none}
 .copy{display:flex;gap:10px}.copy input{min-width:0}
 #onlineStatus{color:var(--key);margin:12px 0 0}
-#wifiStatus{color:var(--key);min-height:1.5em;margin:0}
+#wifiStatus{color:var(--key);min-height:1.5em;margin:14px 0 0}
 .about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
 .about img{width:100%;height:auto;display:block}
-@media(max-width:760px){.toy,.wifi,.about{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:repeat(6,1fr)}.key{grid-column:span 2}.key:nth-child(n+4){grid-column:span 3}#status{font-size:.95rem}}
+@media(max-width:760px){.before dl{grid-template-columns:1fr}.toy,.wifi,.about{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:repeat(6,1fr)}.key{grid-column:span 2}.key:nth-child(n+4){grid-column:span 3}#status{font-size:.95rem}}
 .visitor{display:none}
 .visit{--board:#ffc928;--raised:#ffe08a;--line:#8a6900;--silk:#221b05;--dim:#4d3d08;--key-side:#b98500;color-scheme:light}
 .visit .owner{display:none!important}.visit .visitor{display:block}
-.visit main{max-width:760px}
-.visit header{display:block;text-align:center;margin-bottom:22px}.visit header p{margin:10px auto 0;font-size:1.1rem}
+.visit main{max-width:1120px;padding-top:clamp(20px,3.2vw,34px)}
+.visit header{display:grid;grid-template-columns:1fr auto;gap:0 28px;align-items:end;margin-bottom:20px}.visit header .visitor{grid-column:1;grid-row:1/3}
+.visit h1{font-size:clamp(2.5rem,6vw,3.5rem)}.visit header p{margin:8px 0 0;font-size:1.05rem}
 .visit a{color:var(--silk)}.visit :focus-visible{outline-color:var(--silk)}
-.visit .toy{display:block}.visit .screen{background:#221b05;border-radius:14px}.visit .screen i{display:none}
-.visit #status{margin:18px auto 0;padding:7px 18px;border-radius:99px;background:var(--raised);color:var(--silk);width:fit-content;text-align:center}
+.visit .toy{display:block}.visit .screen{background:#221b05;border-radius:14px;padding:18px;overflow:hidden}.visit .screen i{display:none}
+.visit #status{margin:0;padding:7px 18px;border-radius:99px;background:var(--raised);color:var(--silk);width:fit-content;grid-column:2;grid-row:1;justify-self:end;text-align:left}
 .visit.live #status{background:#221b05;color:#fff}.visit.live #status::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#38e05a;margin-right:9px}
-.visit .led{border:2px solid var(--silk);box-shadow:none}
-.visit .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:22px}.visit .stats .stat{grid-template-columns:1fr auto;gap:4px 8px;margin:0}.visit .stats .bar{grid-column:1/3;grid-row:2}.visit .stats .level{display:none}
-.visit .keys.wait .key{opacity:.5;cursor:wait}
+.visit #crowd{display:block;grid-column:2;grid-row:2;justify-self:end;margin:6px 4px 0 0;font-size:1rem;color:var(--dim)}
+.visit .under{margin:12px 0 10px}.visit .led{border:2px solid var(--silk);box-shadow:none}
+.visit .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.visit .stats .stat{grid-template-columns:1fr auto;gap:4px 8px;margin:0}.visit .stats .bar{grid-column:1/3;grid-row:2}.visit .stats .level{display:none}
+.visit .keys.wait .key{opacity:.6;cursor:wait}
 .visit .key{background:#221b05}.visit .key span{background:#fff6d6;box-shadow:0 6px 0 #cbbb84}.visit .key:active span{box-shadow:none}
-.visit .say button{border-color:var(--silk);font-weight:700;padding:9px 28px}
-.visit .say{max-width:520px;margin:14px auto 0}.visit .say label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.visit .say div{display:block}.visit .say input{background:#fff6d6;border-color:var(--silk)}.visit .say input::placeholder{color:#6b5a1c}.visit .say.wait button{opacity:.5;cursor:wait}
-.crowd{text-align:center;margin:10px auto 0!important;color:var(--dim)}
-.visit .screen{overflow:hidden}
+.visit .extras{display:contents}
+.visit .say{margin:12px 0 0;max-width:none}.visit .say label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.visit .say div{display:block}.visit .say input{background:#fff6d6;border-color:var(--silk)}.visit .say input::placeholder{color:#6b5a1c}.visit .say.wait button{opacity:.6;cursor:wait}
+.visit .say button{border-color:var(--silk);font-weight:700}
+.visit .toy{margin-bottom:22px}
+@media(min-width:900px){
+.visit main{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:0 36px;grid-template-rows:repeat(5,auto) 1fr}
+.visit header,.visit footer{grid-column:1/3}.visit .toy{grid-column:1;grid-row:2/5;margin:0}
+.visit .keys,.visit #lines,.visit #say,.visit .react{grid-column:2}
+.visit .keys{grid-template-columns:1fr 1fr;gap:10px}.visit .key:last-child{grid-column:1/3}.visit .key span{height:62px}
+.visit .keys{grid-row:2}.visit #lines{grid-row:3}.visit #say{grid-row:4}.visit .react{grid-row:5}
+.visit .diary{grid-column:1;grid-row:5/7;margin-top:22px}.visit .about{grid-column:1/3}
+}
+@media(max-width:899px){.visit header{grid-template-columns:auto 1fr;gap:14px}.visit header .visitor{grid-column:1/3;grid-row:auto}.visit #status{grid-column:1;grid-row:2;justify-self:start}.visit #crowd{align-self:center;justify-self:start;margin:0}}
+@media(max-width:480px){.visit header{grid-template-columns:1fr;gap:10px}.visit header .visitor{grid-column:1}.visit #crowd{grid-column:1;grid-row:3;margin-left:2px}}
 .float{position:absolute;bottom:6px;font-size:clamp(26px,6vw,40px);pointer-events:none;animation:rise 2.4s ease-out forwards}
 @keyframes rise{to{transform:translate(var(--drift),-300px) rotate(var(--spin));opacity:0}}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin-top:20px}.row p{margin:0;width:100%;text-align:center;font-weight:700}
-.row .plain{border-color:var(--silk);background:none}.row .plain:hover{background:var(--raised)}.row.wait .plain{opacity:.5;cursor:wait}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}.row p{margin:0;width:100%;font-weight:700}
+.row .plain{border-color:var(--silk);background:none}.row .plain:hover{background:var(--raised)}#lines{display:grid;grid-template-columns:1fr 1fr}#lines p{grid-column:1/3}#lines .plain{padding-inline:8px}
+.row.wait .plain{opacity:.6;cursor:wait}
 .row .round,.row .round:hover{background:#221b05;border-color:#221b05}.row .round{font-size:1.5rem;line-height:1;padding:8px 14px}
 .news{list-style:none;padding:0;margin:0;display:grid;gap:8px}.newshead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.newshead h2{margin:0}.newshead .plain{border-color:var(--silk)}.newshead .plain:hover{background:var(--raised)}
 .news.all{max-height:420px;overflow:auto;padding-right:6px}.news time{white-space:nowrap}.news li{background:var(--raised);border-radius:8px;padding:8px 14px;display:flex;justify-content:space-between;gap:12px}.news time{color:var(--dim)}
-.visit footer{margin-top:48px;text-align:center;color:var(--dim);font-size:.95rem}.visit footer p{margin:0 auto}
+.visit footer{margin-top:48px;color:var(--dim);font-size:.95rem}.visit footer p{margin:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -116,10 +135,8 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   <div class="visitor"><h1>Meet Starbie</h1><p>It's a real little pet on a real circuit board. Press a button, and it happens on its screen.</p></div>
   <p class="visitor crowd" id="crowd"></p>
   <div class="connect owner">
-    <button class="plain main" id="bluetooth">Connect by Bluetooth</button>
-    <button class="plain" id="usb">Connect by USB</button>
     <button class="plain" id="disconnect" hidden>Disconnect</button>
-    <a class="plain" href="install/">Install on a board</a>
+    <a href="install/">Install on a board</a>
   </div>
 </header>
 
@@ -129,7 +146,9 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <div class="under"><div class="led"></div><div class="mood" id="mood" aria-live="polite">happy</div><div id="status" role="status">Practice pet, nothing connected</div></div>
   </div>
   <div class="stats">
-    <div class="press owner" id="press" hidden><button class="plain" type="button" data-press="1">Button 1</button><button class="plain" type="button" data-press="2">Button 2</button><p>These press the real buttons. Hold them for the second action.</p></div>
+    <div class="join owner" id="join"><h2>Got a Starbie?</h2><p>Connect it, and this page shows its real screen.</p>
+      <button class="plain main" id="bluetooth">Connect by Bluetooth</button><button class="plain" id="usb">Connect by USB</button></div>
+    <div class="press owner" id="press" hidden><button class="cap" type="button" data-press="1"><span>Button 1</span></button><button class="cap" type="button" data-press="2"><span>Button 2</span></button><p>These press the real buttons. Hold them for the second action.</p></div>
     <div class="stat"><b>Joy</b><div class="bar"><span id="joyBar"></span></div><output id="joy"></output></div>
     <div class="stat"><b>Energy</b><div class="bar"><span id="energyBar"></span></div><output id="energy"></output></div>
     <div class="stat"><b>Full</b><div class="bar"><span id="fullBar"></span></div><output id="full"></output></div>
@@ -145,15 +164,24 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   <button class="key" data-do="shake"><span>Shake</span></button>
 </div>
 
-<div class="visitor">
+<div class="visitor extras">
   <div class="row" id="lines"><p>Say something on its screen</p><button class="plain" type="button" data-line="hi">Hi!</button><button class="plain more" type="button" data-line="gm" hidden>Good morning</button><button class="plain more" type="button" data-line="gn" hidden>Good night</button><button class="plain more" type="button" data-line="cute" hidden>You're so cute</button></div>
-  <div class="row"><p>Send a reaction to everyone here</p><button class="plain round" type="button" data-react="0" aria-label="Heart">❤️</button><button class="plain round" type="button" data-react="1" aria-label="Star">⭐</button><button class="plain round" type="button" data-react="2" aria-label="Laughing">😂</button></div>
-  <section><div class="newshead"><h2 id="newsTitle">Starbie's diary</h2><button class="plain" type="button" id="all" aria-expanded="false" hidden>See all</button></div><ul class="news" id="news"><li>Nothing yet. Be the first to play with it!</li></ul></section>
+  <div class="row react"><p>Send a reaction to everyone here</p><button class="plain round" type="button" data-react="0" aria-label="Heart">❤️</button><button class="plain round" type="button" data-react="1" aria-label="Star">⭐</button><button class="plain round" type="button" data-react="2" aria-label="Laughing">😂</button></div>
+  <section class="diary"><div class="newshead"><h2 id="newsTitle">Starbie's diary</h2><button class="plain" type="button" id="all" aria-expanded="false" hidden>See all</button></div><ul class="news" id="news"><li>Nothing yet. Be the first to play with it!</li></ul></section>
 </div>
 
 <form class="say" id="say"><div><label for="words">Make it say something</label><input id="words" maxlength="20" placeholder="hello frens" autocomplete="off"></div><button class="plain" id="sayButton">Say it</button></form>
 
-<section class="wifi owner">
+<section class="owner before"><h2>Once it's connected</h2>
+  <dl>
+    <div><dt>Teach it your moves</dt><dd>Show it a twist or a circle 5 times, and that move feeds it from then on.</dd></div>
+    <div><dt>Time and weather</dt><dd>Give it your Wi-Fi. When it rains outside, it rains on its screen too.</dd></div>
+    <div><dt>Let anyone play</dt><dd>Share a link, and friends anywhere can feed and pet your real Starbie.</dd></div>
+    <div><dt>Buttons and settings</dt><dd>Press its two buttons from here, and change its brightness and sleep time.</dd></div>
+  </dl>
+</section>
+
+<section class="wifi owner needs">
   <div><h2>Teach it your moves</h2>
   <p>Make up a move, like a twist, a nod or a circle, and show it 5 times. A tiny neural network on Starbie learns it. After that, the move does the action you picked.</p>
   <p>It all happens on the board, and nothing about how you move is sent anywhere. Without this page: open Starbie's menu, tilt to an action and hold Button 1.</p></div>
@@ -165,7 +193,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   </div>
 </section>
 
-<section class="wifi owner">
+<section class="wifi owner needs">
   <div><h2>Settings</h2>
   <p>The same settings as on Starbie's own settings page.</p>
   <p id="settingsStatus">Connect by Bluetooth or USB to change them.</p></div>
@@ -177,8 +205,8 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   </fieldset>
 </section>
 
-<section class="wifi owner">
-  <div><h2>Clock and weather</h2>
+<section class="wifi owner needs">
+  <div><h2>Time and weather</h2>
   <p>Give Starbie your Wi-Fi and it shows the time and the weather outside. When it rains outside, it rains on its screen too.</p>
   <p>Your password goes straight to Starbie and is saved on the board. This page never stores it or sends it anywhere else. Over Bluetooth, you type the code from its screen once, and then everything is encrypted.</p></div>
   <form id="wifi"><fieldset id="wifiFields" disabled>
@@ -189,7 +217,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   </fieldset><p id="wifiStatus" role="status">Connect by Bluetooth or USB to set this up.</p></form>
 </section>
 
-<section class="wifi owner">
+<section class="wifi owner needs">
   <div><h2>Let anyone play</h2>
   <p>Turn this on and anyone with your link can feed, pet and shake your real Starbie from anywhere, and watch how it's doing.</p>
   <p>Visitors can write short messages on its screen too. Rude words, links and phone numbers are blocked, but the filter can't catch everything. They can't change settings, or see your city or Wi-Fi. They can see when it's switched on. Turn it off here or with ONLINE in Starbie's settings.</p></div>
@@ -232,6 +260,9 @@ const sprite = document.createElement('canvas'); sprite.width = sprite.height = 
     const byte = parseInt(HEX.substr((y * 4 + (x >> 3)) * 2, 2), 16);
     if (byte >> (7 - x % 8) & 1) c.fillRect(x, y, 1, 1);
   } }
+// Every one of Starbie's pixels gets the same size. What's left over becomes black edge.
+function fitScreen() { const c = $('screen'); c.style.padding = 0; const d = devicePixelRatio || 1, room = c.clientWidth, size = Math.floor(room * d / 128) * 128 / d; if (size > 0) c.style.padding = `0 ${(room - size) / 2}px`; }
+fitScreen(); addEventListener('resize', fitScreen);
 const px = (x, y, w = 1, h = 1, c = '#fff') => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
 const disc = (x, y, r, c = '#fff') => { x = Math.round(x); y = Math.round(y);
   for (let j = -r; j <= r; j++) { const w = Math.floor(Math.sqrt(r * r + r * .8 - j * j)); px(x - w, y + j, w * 2 + 1, 1, c); } };
@@ -374,6 +405,7 @@ function showOwner() {
   $('onlineStatus').textContent = !usb ? 'Connect by Bluetooth or USB to change this.' : !known ? '' : !pet.id ? 'Your Starbie needs the newest code for this. Use "Install on a board" at the top.'
     : !pet.online ? '' : pet.net === 0 ? 'Now add your Wi-Fi above, and it goes online.' : pet.live ? "It's online. Share your link!" : pet.net === 3 ? 'It needs Wi-Fi first. See above.' : Date.now() - (link.waiting = link.waiting || Date.now()) < 100000 ? 'Going online. This can take a minute.' : `Still trying to go online. (Error ${pet.error}, ${pet.free} KB of memory free)`;
   if (link && pet.live) link.waiting = 0;
+  $('onlineStatus').classList.toggle('good', !!(known && pet.online && pet.live)); $('wifiStatus').classList.toggle('good', !!(known && pet.net === 2));
 }
 
 // ---------- The board's real screen ----------
@@ -398,7 +430,7 @@ const encode = text => new TextEncoder().encode(text);
 function gotState(text) { try { const s = JSON.parse(text); if (typeof s.joy === 'number') { pet = {...pet, ...s}; if (link) link.seen = Date.now(); show(); } } catch (e) { /* half a message: the next one is complete */ } }
 function linked(newLink) {
   if (link) clearInterval(link.timer);
-  link = newLink; link.seen = 0; real.at = 0; pet.screen = 0; delete pet.moves; delete pet.sleep; pet.teaching = 0; visitorMode(false); $('bluetooth').hidden = $('usb').hidden = true; $('disconnect').hidden = false;
+  link = newLink; link.seen = 0; real.at = 0; pet.screen = 0; delete pet.moves; delete pet.sleep; pet.teaching = 0; visitorMode(false); $('join').hidden = true; $('disconnect').hidden = false; document.documentElement.classList.add('linked');
   $('status').textContent = link.kind === 'usb' ? 'Connected by USB' : 'Connected by Bluetooth';
   $('wifiFields').disabled = !link.setup; if (!link.setup) $('wifiStatus').textContent = 'Your Starbie needs the newest code to do this over Bluetooth. Use USB, or "Install on a board" at the top.';
   const mine = link; link.timer = setInterval(() => mine.poll().catch(() => {}), 1000);
@@ -407,7 +439,7 @@ function linked(newLink) {
   setTimeout(() => { if (link === mine && !mine.seen) $('status').textContent = 'Connected, but Starbie is not answering. Does it have the newest code?'; }, 6000);
 }
 function unlinked(message) {
-  if (!link) return; clearInterval(link.timer); link = null; $('bluetooth').hidden = $('usb').hidden = false; $('disconnect').hidden = true;
+  if (!link) return; clearInterval(link.timer); link = null; $('join').hidden = false; $('press').hidden = true; $('disconnect').hidden = true; document.documentElement.classList.remove('linked');
   $('wifiFields').disabled = true; $('wifiStatus').textContent = 'Connect by Bluetooth or USB to set this up.'; $('status').textContent = message;
   if (online.live) meetOnline();
 }

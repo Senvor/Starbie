@@ -23,23 +23,24 @@ button{font:700 1.2rem "Atkinson Hyperlegible",system-ui,sans-serif;background:#
 button:active{transform:translateY(5px);box-shadow:0 1px 0 #c98f00}
 :focus-visible{outline:3px solid #f3f1e6;outline-offset:3px}
 progress{width:100%;height:18px;accent-color:#ffc928}
-#panel,#help,details{margin:24px 0}#step{font-weight:700}h2{font-size:1.25rem}#help{border-left:6px solid #ffc928;padding:2px 20px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;max-height:260px;overflow:auto}
+.back{margin-bottom:26px}summary{cursor:pointer}#panel,#help,details{margin:24px 0}#step{font-weight:700}h2{font-size:1.25rem}#help{border-left:6px solid #ffc928;padding:2px 20px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;max-height:260px;overflow:auto}
 [hidden]{display:none!important}
 </style>
 </head>
 <body><main>
+<p class="back"><a href="../">Back to the remote</a></p>
 <h1>Install Starbie</h1>
 <p>Put the newest code on your Starbie without the Arduino IDE. Use Chrome or Edge on a computer.</p>
-<ol>
+<ol id="steps">
 <li>Close the Arduino IDE and any other Starbie tabs, then plug Starbie in with a USB cable.</li>
 <li>Press the button and pick <b>USB JTAG/serial debug unit</b>.</li>
 <li>Wait about a minute, then unplug Starbie and plug it back in.</li>
 </ol>
-<p>Starbie keeps its level, best score and Wi-Fi.</p>
+<p>Starbie keeps its level, best score and Wi‑Fi.</p>
 <div id="panel"><p id="step" role="status">Getting Starbie's newest code…</p><progress id="bar" max="100" value="0" aria-label="Progress"></progress></div>
 <div id="help" hidden><h2>Restart Starbie in install mode</h2><ol><li>Unplug the USB cable.</li><li>Hold the tiny <b>B</b> button on the XIAO.</li><li>Plug it back in while holding B, count to 3, then let go.</li></ol><p>The install carries on by itself.</p><p id="busy" hidden><b>If that fails too,</b> something else may be using Starbie. Close the Arduino IDE and any other Starbie tabs.</p></div>
 <button id="go" type="button" hidden>Install on my Starbie</button>
-<details id="details"><summary>Details</summary><pre id="log"></pre></details>
+<details id="details"><summary>Technical details</summary><pre id="log"></pre></details>
 <p>It works on the XIAO ESP32-C3 wired like <a href="https://github.com/Senvor/Starbie">Starbie's board</a>. When it's done, go to the <a href="../">remote</a>.</p>
 </main>
 <script type="module">
@@ -98,6 +99,6 @@ async function start() {
   } finally { awake?.release(); removeEventListener('beforeunload', stay); }
 }
 byId('go').onclick = () => action();
-if (navigator.serial) prepare(); else { byId('bar').hidden = true; step("This browser can't install over USB. Open this page in Chrome or Edge on a computer."); }
+if (navigator.serial) prepare(); else { byId('bar').hidden = byId('steps').hidden = byId('details').hidden = true; step("This device can't install over USB. Open this page in Chrome or Edge on a computer."); }
 </script>
 </body></html>
