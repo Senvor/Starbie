@@ -40,6 +40,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .screen{background:#1b4b78;border-radius:10px;padding:clamp(20px,4vw,34px) clamp(12px,2vw,18px);position:relative}
 .screen i{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--board);border:3px solid #cdbb84}
 .screen i:nth-of-type(1){left:7px;top:7px}.screen i:nth-of-type(2){right:7px;top:7px}.screen i:nth-of-type(3){left:7px;bottom:7px}.screen i:nth-of-type(4){right:7px;bottom:7px}
+.teach{display:flex;flex-wrap:wrap;gap:12px}
 canvas{display:block;width:100%;image-rendering:pixelated;background:#000;border-radius:3px}
 .under{display:flex;align-items:center;gap:12px;margin:16px 0 22px;min-height:32px}
 .led{width:20px;height:20px;border-radius:50%;background:var(--led);box-shadow:0 0 22px 5px color-mix(in srgb,var(--led) 55%,transparent);flex:none;transition:background .4s,box-shadow .4s}
@@ -110,6 +111,18 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 <form class="say" id="say"><div><label for="words">Make it say something</label><input id="words" maxlength="20" placeholder="hello frens" autocomplete="off"></div><button class="plain" id="sayButton">Say it</button></form>
 
 <section class="wifi">
+  <div><h2>Teach it your moves</h2>
+  <p>Make up a move, like a twist, a nod or a circle, and show it 5 times. A tiny neural network on Starbie learns it. After that, the move does the action you picked.</p>
+  <p>It all happens on the board, and nothing about how you move is sent anywhere. Without this page: open Starbie's menu, tilt to an action and hold Button 1.</p></div>
+  <div>
+    <p>Which action should the move do?</p>
+    <div class="teach" id="teach"><button class="plain" type="button" data-teach="feed" disabled>Feed</button><button class="plain" type="button" data-teach="play" disabled>Play</button><button class="plain" type="button" data-teach="pet" disabled>Pet</button><button class="plain" type="button" data-teach="nap" disabled>Nap</button></div>
+    <p id="teachStatus" role="status">Connect by USB or Bluetooth to teach it.</p>
+    <button class="plain" id="forget" type="button" hidden>Forget all moves</button>
+  </div>
+</section>
+
+<section class="wifi">
   <div><h2>Clock and weather</h2>
   <p>Give Starbie your Wi-Fi and it shows the time and the weather outside. When it rains outside, it rains on its screen too.</p>
   <p>This only works over USB, from Chrome or Edge on a computer. Your password goes down the cable and is saved on the board. This page never stores it or sends it anywhere else.</p></div>
@@ -152,6 +165,7 @@ const MOODS = ['happy', 'hungry', 'sleepy', 'bored', 'angry', 'asleep', 'busy', 
 const COMMAND = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00002';
 const ONLINE_SERVER = new URLSearchParams(location.search).get('server') === 'test' && location.hostname === 'localhost' ? 'ws://localhost:8885' : 'wss://broker.hivemq.com:8884/mqtt';
 const STATE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003';
+const SCREEN = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00004';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------- The pet on the page ----------
@@ -169,6 +183,7 @@ const disc = (x, y, r, c = '#fff') => { x = Math.round(x); y = Math.round(y);
 const heart = (x, y) => { px(x - 2, y, 2, 2); px(x + 1, y, 2, 2); px(x - 3, y + 2, 7, 2); px(x - 2, y + 4, 5); px(x - 1, y + 5, 3); px(x, y + 6); };
 
 let pet = {joy: 70, energy: 75, full: 65, level: 1, xp: 0, xpMax: 25, best: 0, mood: 'happy', light: 1, net: 0, sky: 0, temp: 0, city: ''};
+const real = {image: ctx.createImageData(128, 64), at: 0, off: false};  // What the board's own screen shows.
 let link = null, act = '', actAt = 0, x = 48, dir = 1, last = 0, bubble = '', bubbleEnd = 0;
 let fly = {x: 64, y: 40, vx: 0, vy: 0, a: 0, s: 0};
 const LENGTH = {feed: 4100, play: 4700, pet: 3200, nap: 9000, shake: 2600, dizzy: 1600};
@@ -252,6 +267,7 @@ function draw(t) {
     body(dizzy ? x + Math.sin(t / 130) * 2 : x, 32, dizzy ? 'dizzy' : angry ? 'angry' : low ? 'sad' : 'normal', t, !pause && !dizzy);
   }
   if (act !== 'play') draw.from = 0;
+  if (link && Date.now() - real.at < 2500) { ctx.putImageData(real.image, 0, 0); return requestAnimationFrame(draw); }
   if (t < bubbleEnd && bubble) {
     ctx.font = '8px monospace'; const w = Math.min(126, Math.ceil(ctx.measureText(bubble).width) + 8), bx = Math.round(clamp(x + 16 - w / 2, 0, 128 - w));
     px(bx, 0, w, 13); px(bx + 1, 1, w - 2, 11, '#000'); px(clamp(x + 16, bx + 3, bx + w - 6), 12, 3, 3); ctx.fillStyle = '#fff'; ctx.fillText(bubble, bx + 4, 9);
@@ -275,7 +291,21 @@ function show() {
 }
 show(); setInterval(show, 500);
 
+const TEACHABLE = ['nap', 'play', 'feed', 'pet'];  // Same order as MENU_ITEMS in Starbie.ino.
+function showMoves() {
+  const mine = link && link.kind !== 'online' && link.seen, can = mine && pet.moves !== undefined;
+  const known = can ? TEACHABLE.filter((name, i) => pet.moves >> i & 1) : [];
+  for (const button of document.querySelectorAll('[data-teach]')) { const name = button.dataset.teach; button.disabled = !can || !!pet.teaching; button.textContent = name[0].toUpperCase() + name.slice(1) + (known.includes(name) ? ' ✓' : ''); }
+  $('forget').hidden = !known.length;
+  $('teachStatus').textContent = !mine ? 'Connect by USB or Bluetooth to teach it.' : !can ? 'Your Starbie needs the newest code for this. Use "Install on a board" at the top.'
+    : pet.learning >= 0 ? `Learning… ${pet.learning}%` : pet.teaching ? "Pick Starbie up, hold it still for a moment, then do your move. Stop after each one. Its screen counts to 5."
+    : known.length ? `It knows a move for: ${known.join(', ')}. Teach one again to replace it.` : 'It knows no moves yet. Pick one to start.';
+}
+for (const button of document.querySelectorAll('[data-teach]')) button.onclick = () => { if (!link || link.kind === 'online') return; pet.teaching = 1; showMoves(); send('teach ' + button.dataset.teach); };
+$('forget').onclick = () => { if (link && link.kind !== 'online' && confirm('Forget every move that Starbie learned?')) send('forget'); };
+
 function showOwner() {
+  showMoves();
   const usb = link && link.kind === 'usb', known = usb && link.seen;
   $('online').disabled = !(known && pet.id); if (known) $('online').checked = !!pet.online;
   $('share').hidden = !(known && pet.id && pet.online); if (known && pet.id) $('shareLink').value = 'https://starbie.senvor.dev/?pet=' + pet.id;
@@ -283,15 +313,34 @@ function showOwner() {
     : !pet.online ? '' : pet.net === 0 ? 'Now add your Wi-Fi above, and it goes online.' : pet.live ? "It's online. Share your link!" : 'Going online. This can take a minute.';
 }
 
+// ---------- The board's real screen ----------
+// Packed by packPicture() in Starbie.ino. Damaged pictures are left out.
+function gotPicture(bytes) {
+  const end = bytes.length - 1; let sum = 0;
+  for (let i = 0; i < end; i++) sum = (sum * 31 + bytes[i]) & 255;
+  if (end < 1 || sum !== bytes[end] || bytes[0] > 3) return false;
+  const kind = bytes[0], size = kind === 0 ? 1024 : kind === 3 ? 0 : 512, out = [];
+  for (let i = 1; i < end;) { const n = bytes[i++]; if (n < 128) { for (let k = 0; k <= n && i < end; k++) out.push(bytes[i++]); } else { for (let k = 0; k < n - 126; k++) out.push(bytes[i]); i++; } }
+  if (out.length !== size) return false;
+  const data = new Uint32Array(real.image.data.buffer);
+  if (kind === 3) data.fill(0xff000000);
+  const from = kind === 2 ? 4096 : 0;
+  for (let i = 0; i < size * 8; i++) data[from + i] = out[i >> 3] >> (7 - i % 8) & 1 ? 0xffffffff : 0xff000000;
+  if (link && (!real.at || real.off !== (kind === 3))) $('status').textContent = kind === 3 ? "Starbie's screen is off. Press one of its buttons to wake it." : `Connected by ${link.kind === 'usb' ? 'USB' : 'Bluetooth'}. This is its real screen, live.`;
+  real.off = kind === 3; real.at = Date.now(); return true;
+}
+
 const encode = text => new TextEncoder().encode(text);
 // ---------- Talking to the board ----------
 function gotState(text) { try { const s = JSON.parse(text); if (typeof s.joy === 'number') { pet = {...pet, ...s}; if (link) link.seen = Date.now(); show(); } } catch (e) { /* half a message: the next one is complete */ } }
 function linked(newLink) {
   if (link) clearInterval(link.timer);
-  link = newLink; link.seen = 0; visitorMode(false); $('bluetooth').hidden = $('usb').hidden = true; $('disconnect').hidden = false;
+  link = newLink; link.seen = 0; real.at = 0; pet.screen = 0; delete pet.moves; pet.teaching = 0; visitorMode(false); $('bluetooth').hidden = $('usb').hidden = true; $('disconnect').hidden = false;
   $('status').textContent = link.kind === 'usb' ? 'Connected by USB' : 'Connected by Bluetooth';
   $('wifiFields').disabled = link.kind !== 'usb'; if (link.kind !== 'usb') $('wifiStatus').textContent = 'Connect by USB to set this up.';
   const mine = link; link.timer = setInterval(() => mine.poll().catch(() => {}), 1000);
+  // Ask for the next picture as soon as one is in, so a slow cable or phone just gets fewer.
+  if (link.picture) (async () => { while (link === mine) { if (pet.screen && mine.seen) await mine.picture().catch(() => {}); await new Promise(done => setTimeout(done, 40)); } })();
   setTimeout(() => { if (link === mine && !mine.seen) $('status').textContent = 'Connected, but Starbie is not answering. Does it have the newest code?'; }, 6000);
 }
 function unlinked(message) {
@@ -364,11 +413,13 @@ $('bluetooth').onclick = async () => {
     device.addEventListener('gattserverdisconnected', () => unlinked('Starbie went out of range or was switched off'));
     const service = await (await device.gatt.connect()).getPrimaryService(SERVICE);
     const command = await service.getCharacteristic(COMMAND), state = await service.getCharacteristic(STATE);
+    const screen = await service.getCharacteristic(SCREEN).catch(() => null);  // Older code doesn't have it.
     let queue = Promise.resolve();  // Bluetooth can only do one thing at a time.
     const inTurn = job => { const result = queue.then(job); queue = result.catch(() => {}); return result; };
     linked({kind: 'bluetooth',
       send: text => inTurn(() => command.writeValueWithResponse(encode(text))),
       poll: () => inTurn(async () => gotState(new TextDecoder().decode(await state.readValue()))),
+      picture: screen && (() => inTurn(async () => { const v = await screen.readValue(); gotPicture(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); })),
       close: async () => device.gatt.disconnect()});
   } catch (e) { $('status').textContent = e.name === 'NotFoundError' ? 'No Starbie chosen' : "Couldn't connect. Move closer and try again."; }
 };
@@ -381,12 +432,14 @@ $('usb').onclick = async () => {
     await port.open({baudRate: 115200});
     const reader = port.readable.getReader(), writer = port.writable.getWriter(); let open = true;
     const send = text => writer.write(encode(text + '\n'));
-    linked({kind: 'usb', send, poll: () => send('state'), close: async () => { open = false; await reader.cancel(); }});
+    let arrived = () => {};
+    const picture = async () => { const next = new Promise(done => { arrived = done; setTimeout(done, 1000); }); await send('screen'); await next; };
+    linked({kind: 'usb', send, picture, poll: () => send('state'), close: async () => { open = false; await reader.cancel(); }});
     const decoder = new TextDecoder(); let rest = '', message = 'The USB cable was unplugged';
     try {
       for (;;) { const {value, done} = await reader.read(); if (done) break;
-        rest += decoder.decode(value, {stream: true}); const lines = rest.split('\n'); rest = lines.pop().slice(-1000);
-        for (const line of lines) if (line[0] === '@') gotState(line.slice(1)); }
+        rest += decoder.decode(value, {stream: true}); const lines = rest.split('\n'); rest = lines.pop().slice(-4000);
+        for (const line of lines) { if (line[0] === '@') gotState(line.slice(1)); else if (line[0] === '#') { try { gotPicture(Uint8Array.from(atob(line.slice(1).trim()), c => c.charCodeAt(0))); } catch (e) { /* half a picture */ } arrived(); } } }
     } catch (e) { /* unplugged */ }
     if (!open) message = 'Disconnected';
     unlinked(message); reader.releaseLock(); writer.releaseLock(); await port.close().catch(() => {});

@@ -12,6 +12,7 @@
 */
 
 #include <Wire.h>
+#include <base64.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <DHT.h>
@@ -120,6 +121,13 @@ const int GAME_ENERGY_COST = -5;
 // When NEEDS is ON in the settings, every stat drops by 1 this often.
 const uint32_t NEEDS_INTERVAL_MS = 5UL * 60UL * 1000UL;
 
+// --- Moves you can teach Starbie ------------------------------------------
+// Open the menu, tilt to an action and hold Button 1. Then do any move you like
+// a few times. A small neural network on the board learns it, and from then on
+// that move does that action. Everything is learned and kept on the board.
+const int MOVE_EXAMPLES = 5;        // How many times you show each move.
+const float MOVE_SURE_ENOUGH = 0.8f;  // Bigger is pickier, from 0 to 1.
+
 // --- Phone remote, clock and weather ---------------------------------------
 // The remote is a web page: https://starbie.senvor.dev. It uses Bluetooth on a
 // phone and the USB cable on a computer. Wi-Fi is only for the clock and the
@@ -129,6 +137,8 @@ const char *const BLE_NAME = "Starbie";
 const char *const BLE_SERVICE_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00001";
 const char *const BLE_COMMAND_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00002";
 const char *const BLE_STATE_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003";
+const char *const BLE_SCREEN_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00004";
+const uint16_t BLE_SCREEN_MS = 100;  // How often a phone gets a new picture.
 const uint32_t WEATHER_INTERVAL_MS = 20UL * 60UL * 1000UL;
 const uint32_t WEATHER_RETRY_MS = 2UL * 60UL * 1000UL;
 const uint32_t SAY_MS = 8000;
@@ -242,6 +252,7 @@ const uint16_t MPU_READ_INTERVAL_MS = 10;
 const uint16_t MPU_RETRY_INTERVAL_MS = 2000;
 const uint8_t MPU_MAX_FAILED_READS = 5;
 const float MPU_COUNTS_PER_G = 4096.0f;  // At the plus or minus 8 g range.
+const float MPU_COUNTS_PER_DEGREE = 32.8f;  // At plus or minus 1000 degrees per second.
 const uint16_t DHT_READ_INTERVAL_MS = 2200;
 const uint16_t SHAKE_COOLDOWN_MS = 650;
 const uint16_t SETTLE_MS = 3000;  // After the screen goes off, moving doesn't wake it yet.
@@ -279,6 +290,7 @@ enum View {
   LEVEL_VIEW,
   GAME_VIEW,
   SETTINGS_VIEW,
+  TEACH_VIEW,
 };
 
 // Every setting is a small number that picks one of the choices below.
@@ -295,6 +307,42 @@ struct NetSettings {
   char network[33];
   char password[65];
   char city[41];
+};
+
+// This is a real, very small neural network. Each move becomes 73 numbers: 12
+// moments with 6 sensor values each, and how long it took. Those go through 16
+// "neurons" to 5 answers: "none of these" and one for each menu action.
+const int MOVE_MOMENTS = 12;
+const int MOVE_CHANNELS = 6;
+const int MOVE_INPUTS = MOVE_MOMENTS * MOVE_CHANNELS + 1;
+const int MOVE_NEURONS = 16;
+const int MOVE_ANSWERS = MENU_ITEM_COUNT + 1;
+const uint32_t MOVE_LONGEST_MS = 2000;
+const uint32_t MOVE_SHORTEST_MS = 150;
+const uint32_t MOVE_QUIET_MS = 300;      // This long still means the move is over.
+const uint32_t MOVE_SAMPLE_MS = 20;
+const int MOVE_MAX_SAMPLES = 120;
+const int MOVE_BEFORE = 3;               // Samples kept from just before it starts.
+const int LEARNING_STEPS = 3000;
+
+// Everything is kept as whole numbers from -127 to 127, where 100 means 1.0.
+struct Move {
+  int8_t values[MOVE_INPUTS];
+};
+
+struct MoveMemory {
+  uint8_t learned[MENU_ITEM_COUNT];  // 1 when this action has a move.
+  Move examples[MENU_ITEM_COUNT][MOVE_EXAMPLES];
+};
+
+struct MoveBrain {
+  float in[MOVE_NEURONS][MOVE_INPUTS + 1];  // The last one of each row is the bias.
+  float out[MOVE_ANSWERS][MOVE_NEURONS + 1];
+};
+
+struct MotionSample {
+  uint32_t time;
+  int8_t values[MOVE_CHANNELS];
 };
 
 const int SETTING_COUNT = 6;
@@ -318,6 +366,9 @@ bool dhtFound = false;
 float accelerationX = 0.0f;
 float accelerationY = 0.0f;
 float accelerationZ = STANDARD_GRAVITY;
+float turnX = 0.0f;  // How fast the board turns, in degrees per second.
+float turnY = 0.0f;
+float turnZ = 0.0f;
 float temperatureC = NAN;
 float humidity = NAN;
 float menuBallX = MENU_CENTER_X;
@@ -611,6 +662,7 @@ void findMpu() {
     }
     delay(10);
     writeMpuRegister(0x1A, 0x04);  // Smooth out small vibrations.
+    writeMpuRegister(0x1B, 0x10);  // Measure turns up to 1000 degrees per second.
     writeMpuRegister(0x1C, 0x10);  // Measure up to plus or minus 8 g.
     uint8_t chipId = 0;
     readMpuRegisters(0x75, &chipId, 1);
@@ -624,6 +676,7 @@ void findMpu() {
   accelerationX = 0.0f;
   accelerationY = 0.0f;
   accelerationZ = STANDARD_GRAVITY;
+  turnX = turnY = turnZ = 0.0f;
   Serial.println("No motion sensor on 0x68 or 0x69. Check VCC, GND, SDA and SCL.");
 }
 
@@ -639,7 +692,7 @@ void updateMpu() {
   }
   lastMpuReadAt = millis();
 
-  uint8_t data[6];
+  uint8_t data[14];  // Movement, chip temperature (not used) and turning.
   bool readWorked = readMpuRegisters(0x3B, data, sizeof(data));
   if (readWorked) {
     const int16_t rawX = static_cast<int16_t>((data[0] << 8) | data[1]);
@@ -651,6 +704,9 @@ void updateMpu() {
       accelerationX = rawX / MPU_COUNTS_PER_G * STANDARD_GRAVITY;
       accelerationY = rawY / MPU_COUNTS_PER_G * STANDARD_GRAVITY;
       accelerationZ = rawZ / MPU_COUNTS_PER_G * STANDARD_GRAVITY;
+      turnX = static_cast<int16_t>((data[8] << 8) | data[9]) / MPU_COUNTS_PER_DEGREE;
+      turnY = static_cast<int16_t>((data[10] << 8) | data[11]) / MPU_COUNTS_PER_DEGREE;
+      turnZ = static_cast<int16_t>((data[12] << 8) | data[13]) / MPU_COUNTS_PER_DEGREE;
     }
   }
   if (readWorked) {
@@ -1051,6 +1107,455 @@ void doAction(int action) {
   currentView = PET_VIEW;
 }
 
+// ------------------------------ Learned moves ------------------------------
+MoveMemory moveMemory;               // Only the main loop uses this one...
+MoveMemory studyMemory;              // ...and only the learning task this one.
+MoveBrain brains[2];                 // One is in use while the other one learns.
+volatile int brainInUse = -1;        // -1 means that nothing was learned yet.
+volatile int learningPercent = -1;   // -1 means that it is not learning now.
+bool learnAgain = false;
+MotionSample motion[MOVE_MAX_SAMPLES];
+int motionCount = 0;
+bool moving = false;
+bool moveTooLong = false;
+bool waitForQuiet = false;
+uint32_t moveStartedAt = 0;
+uint32_t lastMovingAt = 0;
+uint32_t lastMotionAt = 0;
+int teachAction = 0;
+int teachCount = 0;
+Move teachExamples[MOVE_EXAMPLES];
+const char *teachMessage = "";
+uint32_t teachEndsAt = 0;
+
+int8_t toMoveValue(float value) {
+  return static_cast<int8_t>(constrain(value * 100.0f, -127.0f, 127.0f));
+}
+
+// How different two moves are. 0 is exactly the same.
+float moveDistance(const Move &one, const Move &two) {
+  int32_t sum = 0;
+  for (int i = 0; i < MOVE_INPUTS; i++) {
+    const int32_t difference = one.values[i] - two.values[i];
+    sum += difference * difference;
+  }
+  return sqrtf(static_cast<float>(sum) / MOVE_INPUTS) / 100.0f;
+}
+
+float nearestExample(const Move &move, const Move *examples, int skip) {
+  float nearest = 100.0f;
+  for (int i = 0; i < MOVE_EXAMPLES; i++) {
+    if (i != skip) {
+      nearest = min(nearest, moveDistance(move, examples[i]));
+    }
+  }
+  return nearest;
+}
+
+// How much your own examples of one move differ from each other.
+float moveSpread(const Move *examples) {
+  float spread = 0.0f;
+  for (int i = 0; i < MOVE_EXAMPLES; i++) {
+    spread = max(spread, nearestExample(examples[i], examples, i));
+  }
+  return spread;
+}
+
+// Turns the recording into 12 evenly spaced moments.
+void makeMove(uint32_t from, uint32_t to, Move &move) {
+  const float length = max(1.0f, static_cast<float>(to - from));
+  int at = 0;
+  for (int moment = 0; moment < MOVE_MOMENTS; moment++) {
+    const float time = length * moment / (MOVE_MOMENTS - 1);
+    while (at + 2 < motionCount && motion[at + 1].time - from < time) {
+      at++;
+    }
+    const MotionSample &before = motion[at];
+    const MotionSample &after = motion[min(at + 1, motionCount - 1)];
+    const float gap = after.time - before.time;
+    const float part = gap <= 0.0f ? 0.0f : constrain((time - static_cast<float>(before.time - from)) / gap, 0.0f, 1.0f);
+    for (int channel = 0; channel < MOVE_CHANNELS; channel++) {
+      move.values[moment * MOVE_CHANNELS + channel] = static_cast<int8_t>(
+          lroundf(before.values[channel] + (after.values[channel] - before.values[channel]) * part));
+    }
+  }
+  move.values[MOVE_INPUTS - 1] = toMoveValue(length / MOVE_LONGEST_MS);
+}
+
+// Runs the network once. Afterwards answers[] adds up to 1.
+void think(const MoveBrain &brain, const float *input, float *neurons, float *answers) {
+  for (int n = 0; n < MOVE_NEURONS; n++) {
+    float sum = brain.in[n][MOVE_INPUTS];
+    for (int i = 0; i < MOVE_INPUTS; i++) {
+      sum += brain.in[n][i] * input[i];
+    }
+    neurons[n] = sum > 0.0f ? sum : 0.1f * sum;
+  }
+  float biggest = -1e9f;
+  for (int a = 0; a < MOVE_ANSWERS; a++) {
+    answers[a] = brain.out[a][MOVE_NEURONS];
+    for (int n = 0; n < MOVE_NEURONS; n++) {
+      answers[a] += brain.out[a][n] * neurons[n];
+    }
+    biggest = max(biggest, answers[a]);
+  }
+  float total = 0.0f;
+  for (int a = 0; a < MOVE_ANSWERS; a++) {
+    answers[a] = expf(answers[a] - biggest);
+    total += answers[a];
+  }
+  for (int a = 0; a < MOVE_ANSWERS; a++) {
+    answers[a] /= total;
+  }
+}
+
+// Shows the network one example with its right answer, and nudges every weight
+// a little towards it. This is ordinary backpropagation.
+void learnFrom(MoveBrain &brain, const float *input, int rightAnswer, float rate) {
+  float neurons[MOVE_NEURONS];
+  float answers[MOVE_ANSWERS];
+  think(brain, input, neurons, answers);
+  float blame[MOVE_NEURONS] = {0.0f};
+  for (int a = 0; a < MOVE_ANSWERS; a++) {
+    const float error = answers[a] - (a == rightAnswer ? 1.0f : 0.0f);
+    for (int n = 0; n < MOVE_NEURONS; n++) {
+      blame[n] += error * brain.out[a][n];
+      brain.out[a][n] -= rate * error * neurons[n];
+    }
+    brain.out[a][MOVE_NEURONS] -= rate * error;
+  }
+  for (int n = 0; n < MOVE_NEURONS; n++) {
+    const float step = rate * blame[n] * (neurons[n] > 0.0f ? 1.0f : 0.1f);
+    for (int i = 0; i < MOVE_INPUTS; i++) {
+      brain.in[n][i] -= step * input[i];
+    }
+    brain.in[n][MOVE_INPUTS] -= step;
+  }
+}
+
+// Its own random numbers, so the same examples always teach the same brain.
+uint32_t studySeed = 1;
+float studyRandom(float from, float to) {
+  studySeed ^= studySeed << 13;
+  studySeed ^= studySeed >> 17;
+  studySeed ^= studySeed << 5;
+  return from + (to - from) * ((studySeed >> 8) / 16777216.0f);
+}
+
+const Move &randomExample() {
+  int action = static_cast<int>(studyRandom(0.0f, MENU_ITEM_COUNT));
+  while (!studyMemory.learned[action]) {
+    action = (action + 1) % MENU_ITEM_COUNT;
+  }
+  return studyMemory.examples[action][static_cast<int>(studyRandom(0.0f, MOVE_EXAMPLES))];
+}
+
+// One of your examples, slightly stronger or weaker and earlier or later. Nobody
+// does a move twice in exactly the same way.
+void varyMove(const Move &move, float *input) {
+  const float strength = studyRandom(0.8f, 1.2f);
+  const float shift = studyRandom(-0.8f, 0.8f);
+  for (int moment = 0; moment < MOVE_MOMENTS; moment++) {
+    const float place = constrain(moment + shift, 0.0f, MOVE_MOMENTS - 1.001f);
+    const int first = static_cast<int>(place);
+    const float part = place - first;
+    for (int channel = 0; channel < MOVE_CHANNELS; channel++) {
+      const float value = move.values[first * MOVE_CHANNELS + channel] * (1.0f - part) +
+                          move.values[(first + 1) * MOVE_CHANNELS + channel] * part;
+      const bool turning = channel >= 3;  // Gravity does not get stronger.
+      input[moment * MOVE_CHANNELS + channel] =
+          value * (turning ? strength : 1.0f) / 100.0f + studyRandom(-0.06f, 0.06f);
+    }
+  }
+  input[MOVE_INPUTS - 1] = move.values[MOVE_INPUTS - 1] / 100.0f * studyRandom(0.85f, 1.15f);
+}
+
+// Something that is not one of your moves: two moves glued together, a move with
+// some directions turned around, or just random wobbling.
+bool inventOtherMove(float *input) {
+  const int kind = static_cast<int>(studyRandom(0.0f, 3.0f));
+  varyMove(randomExample(), input);
+  if (kind == 0) {
+    float other[MOVE_INPUTS];
+    varyMove(randomExample(), other);
+    const int cut = static_cast<int>(studyRandom(3.0f, 9.0f)) * MOVE_CHANNELS;
+    for (int i = 0; i < cut; i++) {
+      input[i] = other[MOVE_INPUTS - 1 - cut + i];
+    }
+  } else if (kind == 1) {
+    for (int channel = 0; channel < MOVE_CHANNELS; channel++) {
+      const float change = studyRandom(-1.2f, 0.7f);
+      for (int moment = 0; moment < MOVE_MOMENTS; moment++) {
+        input[moment * MOVE_CHANNELS + channel] *= change;
+      }
+    }
+  } else {
+    for (int channel = 0; channel < MOVE_CHANNELS; channel++) {
+      const float middle = studyRandom(-0.5f, 0.5f);
+      const float size = studyRandom(0.0f, 0.9f);
+      const float speed = studyRandom(0.2f, 1.6f);
+      const float start = studyRandom(0.0f, 6.3f);
+      for (int moment = 0; moment < MOVE_MOMENTS; moment++) {
+        input[moment * MOVE_CHANNELS + channel] = middle + size * sinf(start + moment * speed);
+      }
+    }
+    input[MOVE_INPUTS - 1] = studyRandom(0.1f, 1.0f);
+  }
+  // Too close to a real one would only confuse it.
+  Move made;
+  for (int i = 0; i < MOVE_INPUTS; i++) {
+    made.values[i] = toMoveValue(input[i]);
+  }
+  for (int action = 0; action < MENU_ITEM_COUNT; action++) {
+    if (studyMemory.learned[action] &&
+        nearestExample(made, studyMemory.examples[action], -1) < 0.2f) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void studyMoves(MoveBrain &brain) {
+  studySeed = 20261226;
+  for (auto &row : brain.in) {
+    for (float &weight : row) {
+      weight = studyRandom(-0.15f, 0.15f);
+    }
+  }
+  for (auto &row : brain.out) {
+    for (float &weight : row) {
+      weight = studyRandom(-0.3f, 0.3f);
+    }
+  }
+  int actions[MENU_ITEM_COUNT];
+  int actionCount = 0;
+  for (int action = 0; action < MENU_ITEM_COUNT; action++) {
+    if (studyMemory.learned[action]) {
+      actions[actionCount++] = action;
+    }
+  }
+  float input[MOVE_INPUTS];
+  for (int step = 0; step < LEARNING_STEPS; step++) {
+    const float rate = 0.03f * (1.0f - 0.9f * step / LEARNING_STEPS);  // Smaller nudges later on.
+    if (step % 2 == 0) {
+      const int action = actions[(step / 2) % actionCount];
+      varyMove(studyMemory.examples[action][(step / 2 / actionCount) % MOVE_EXAMPLES], input);
+      learnFrom(brain, input, action + 1, rate);
+    } else if (inventOtherMove(input)) {
+      learnFrom(brain, input, 0, rate);
+    }
+    learningPercent = step * 100 / LEARNING_STEPS;
+    delay(1);  // Let Starbie move on in the meantime.
+  }
+}
+
+void learningTask(void *) {
+  const int next = brainInUse == 0 ? 1 : 0;
+  studyMoves(brains[next]);
+  brainInUse = next;
+  learningPercent = -1;
+  vTaskDelete(nullptr);
+}
+
+// Learns everything again from the saved examples. Takes a few seconds in the
+// background, also each time Starbie is switched on.
+void startLearning() {
+  if (learningPercent >= 0) {
+    learnAgain = true;  // updateMoves() starts it once this round is done.
+    return;
+  }
+  learnAgain = false;
+  studyMemory = moveMemory;
+  bool any = false;
+  for (uint8_t learned : moveMemory.learned) {
+    any = any || learned;
+  }
+  if (!any) {
+    brainInUse = -1;
+    return;
+  }
+  learningPercent = 0;
+  if (xTaskCreate(learningTask, "learn", 4096, nullptr, 1, nullptr) != pdPASS) {
+    learningPercent = -1;
+  }
+}
+
+void loadMoves() {
+  if (preferences.getBytes("moves", &moveMemory, sizeof(moveMemory)) != sizeof(moveMemory)) {
+    memset(&moveMemory, 0, sizeof(moveMemory));
+  }
+  startLearning();
+}
+
+void forgetMoves() {
+  memset(&moveMemory, 0, sizeof(moveMemory));
+  preferences.remove("moves");
+  startLearning();
+}
+
+// Says which action a move belongs to, or -1. The network has to be sure, and
+// the move has to look like one that you really showed.
+int recognizeMove(const Move &move) {
+  if (brainInUse < 0) {
+    return -1;
+  }
+  float input[MOVE_INPUTS];
+  float neurons[MOVE_NEURONS];
+  float answers[MOVE_ANSWERS];
+  for (int i = 0; i < MOVE_INPUTS; i++) {
+    input[i] = move.values[i] / 100.0f;
+  }
+  think(brains[brainInUse], input, neurons, answers);
+  int best = 0;
+  for (int a = 1; a < MOVE_ANSWERS; a++) {
+    if (answers[a] > answers[best]) {
+      best = a;
+    }
+  }
+  const int action = best - 1;
+  if (action < 0 || answers[best] < MOVE_SURE_ENOUGH || !moveMemory.learned[action]) {
+    return -1;
+  }
+  const Move *examples = moveMemory.examples[action];
+  const float allowed = constrain(moveSpread(examples) * 1.6f, 0.18f, 0.4f);
+  return nearestExample(move, examples, -1) <= allowed ? action : -1;
+}
+
+void startTeaching(int action) {
+  teachAction = action;
+  teachCount = 0;
+  teachMessage = mpuFound ? "" : "NO MOTION SENSOR";
+  teachEndsAt = mpuFound ? 0 : millis() + 2500;
+  waitForQuiet = true;
+  moving = false;
+  motionCount = 0;
+  nappingUntil = 0;
+  sceneStartedAt = 0;
+  lastActivityAt = millis();
+  currentView = TEACH_VIEW;
+}
+
+void addExample(const Move &move) {
+  lastActivityAt = millis();
+  if (teachEndsAt != 0) {
+    return;
+  }
+  teachExamples[teachCount++] = move;
+  if (teachCount < MOVE_EXAMPLES) {
+    return;
+  }
+  teachEndsAt = millis() + 3000;
+  if (moveSpread(teachExamples) > 0.28f) {
+    teachMessage = "TOO DIFFERENT";
+    return;
+  }
+  for (int action = 0; action < MENU_ITEM_COUNT; action++) {
+    if (action == teachAction || !moveMemory.learned[action]) {
+      continue;
+    }
+    for (const Move &example : teachExamples) {
+      if (nearestExample(example, moveMemory.examples[action], -1) < 0.15f) {
+        teachMessage = "TOO MUCH LIKE";  // The screen adds the other action's name.
+        teachCount = -1 - action;
+        return;
+      }
+    }
+  }
+  moveMemory.learned[teachAction] = 1;
+  memcpy(moveMemory.examples[teachAction], teachExamples, sizeof(teachExamples));
+  preferences.putBytes("moves", &moveMemory, sizeof(moveMemory));
+  teachMessage = "GOT IT!";
+  startLearning();
+}
+
+void useMove(const Move &move) {
+  const int action = recognizeMove(move);
+  if (action >= 0) {
+    stopTumble();  // Doing the move probably threw Starbie around.
+    doAction(action);
+  }
+}
+
+// Watches the motion sensor for something that starts and stops: one move.
+void updateMoves() {
+  if (learnAgain && learningPercent < 0) {
+    startLearning();
+  }
+  const uint32_t now = millis();
+  if (currentView == TEACH_VIEW && teachCount == MOVE_EXAMPLES && learningPercent >= 0) {
+    teachEndsAt = now + 2500;  // Stay here until it has learned the new move.
+    lastActivityAt = now;
+  }
+  if (currentView == TEACH_VIEW && teachEndsAt != 0 && now >= teachEndsAt) {
+    currentView = PET_VIEW;
+  }
+  const bool teaching = currentView == TEACH_VIEW && teachEndsAt == 0;
+  const bool watching = teaching || (currentView == PET_VIEW && brainInUse >= 0 && sceneStartedAt == 0);
+  if (!mpuFound || !watching) {
+    moving = false;
+    motionCount = 0;
+    waitForQuiet = true;
+    return;
+  }
+  if (now - lastMotionAt < MOVE_SAMPLE_MS) {
+    return;
+  }
+  lastMotionAt = now;
+
+  const float pull = sqrtf(accelerationX * accelerationX + accelerationY * accelerationY +
+                           accelerationZ * accelerationZ);
+  const float turn = sqrtf(turnX * turnX + turnY * turnY + turnZ * turnZ);
+  const bool movingNow = turn > 80.0f || fabsf(pull - STANDARD_GRAVITY) > 2.5f;
+  if (movingNow) {
+    lastMovingAt = now;
+  }
+  const bool quiet = now - lastMovingAt >= MOVE_QUIET_MS;
+  if (waitForQuiet) {
+    waitForQuiet = !quiet;
+    return;
+  }
+
+  if (!moving && motionCount == MOVE_BEFORE) {  // Keep only the newest few.
+    memmove(motion, motion + 1, sizeof(MotionSample) * (MOVE_BEFORE - 1));
+    motionCount--;
+  }
+  if (motionCount < MOVE_MAX_SAMPLES) {
+    MotionSample &sample = motion[motionCount++];
+    sample.time = now;
+    const float values[MOVE_CHANNELS] = {
+      accelerationX / (2.0f * STANDARD_GRAVITY), accelerationY / (2.0f * STANDARD_GRAVITY),
+      accelerationZ / (2.0f * STANDARD_GRAVITY), turnX / 500.0f, turnY / 500.0f, turnZ / 500.0f,
+    };
+    for (int channel = 0; channel < MOVE_CHANNELS; channel++) {
+      sample.values[channel] = toMoveValue(values[channel]);
+    }
+  }
+  if (!moving) {
+    if (movingNow) {
+      moving = true;
+      moveTooLong = false;
+      moveStartedAt = motion[0].time;
+    }
+    return;
+  }
+  moveTooLong = moveTooLong || now - moveStartedAt > MOVE_LONGEST_MS + MOVE_QUIET_MS;
+  if (!quiet) {
+    return;
+  }
+
+  moving = false;
+  if (!moveTooLong && lastMovingAt - moveStartedAt >= MOVE_SHORTEST_MS) {
+    Move move;
+    makeMove(moveStartedAt, lastMovingAt, move);
+    if (teaching) {
+      addExample(move);
+    } else {
+      useMove(move);
+    }
+  }
+  motionCount = 0;
+}
+
 void chooseMenuItem() {
   if (selectedMenuItem != -1) {  // Keep the menu open until the ball reaches a choice.
     doAction(selectedMenuItem);
@@ -1437,10 +1942,108 @@ bool clockIsSet() {
 const int COMMAND_SIZE = 160;
 QueueHandle_t phoneCommands = nullptr;
 BLECharacteristic stateCharacteristic;
+BLECharacteristic screenCharacteristic;
 volatile bool phoneConnected = false;
 volatile bool restartAdvertising = false;
 char sayText[21] = "";
 uint32_t sayUntil = 0;
+
+// ------------------------------ Live picture -------------------------------
+// The web page can show what is really on the screen. A picture is one byte that
+// says what it is, then the packed pixels, then a checksum.
+enum PictureKind {
+  WHOLE_PICTURE,
+  TOP_HALF,      // Only for pictures that are too full for one Bluetooth message.
+  BOTTOM_HALF,
+  SCREEN_IS_OFF,
+};
+const int PICTURE_ROW_BYTES = SCREEN_WIDTH / 8;
+const int PICTURE_BYTES = PICTURE_ROW_BYTES * SCREEN_HEIGHT;
+const size_t BLE_PICTURE_SIZE = 512;  // Bluetooth does not allow more.
+const size_t USB_PICTURE_SIZE = PICTURE_BYTES + PICTURE_BYTES / 128 + 3;
+
+// Repeats become two bytes: 126 + how many, and the value. Everything else is
+// one byte with how many follow minus 1, and then those. Returns 0 if it doesn't fit.
+size_t packBytes(const uint8_t *from, size_t count, uint8_t *to, size_t space) {
+  size_t used = 0;
+  size_t at = 0;
+  while (at < count) {
+    size_t run = 1;
+    while (at + run < count && run < 129 && from[at + run] == from[at]) {
+      run++;
+    }
+    if (run >= 3) {  // A pair costs less as part of the rest.
+      if (used + 2 > space) {
+        return 0;
+      }
+      to[used++] = 126 + run;
+      to[used++] = from[at];
+      at += run;
+      continue;
+    }
+    size_t different = 1;
+    while (at + different < count && different < 128 &&
+           (at + different + 2 >= count || from[at + different] != from[at + different + 1] ||
+            from[at + different] != from[at + different + 2])) {
+      different++;
+    }
+    if (used + 1 + different > space) {
+      return 0;
+    }
+    to[used++] = different - 1;
+    memcpy(to + used, from + at, different);
+    used += different;
+    at += different;
+  }
+  return used;
+}
+
+size_t packPicture(uint8_t *to, size_t space) {
+  static uint8_t pixels[PICTURE_BYTES];
+  static bool bottomNext = false;
+  size_t used = 0;
+  if (screenAsleep) {
+    to[0] = SCREEN_IS_OFF;
+  } else {
+    memset(pixels, 0, sizeof(pixels));
+    for (int y = 0; y < SCREEN_HEIGHT; y++) {
+      for (int x = 0; x < SCREEN_WIDTH; x++) {
+        if (display.getPixel(x, y)) {
+          pixels[y * PICTURE_ROW_BYTES + x / 8] |= 0x80 >> (x % 8);
+        }
+      }
+    }
+    to[0] = WHOLE_PICTURE;
+    used = packBytes(pixels, PICTURE_BYTES, to + 1, space - 2);
+    if (used == 0) {  // Too full. Send the two halves in turn.
+      to[0] = bottomNext ? BOTTOM_HALF : TOP_HALF;
+      used = packBytes(pixels + (bottomNext ? PICTURE_BYTES / 2 : 0), PICTURE_BYTES / 2,
+                       to + 1, space - 2);
+      bottomNext = !bottomNext;
+      if (used == 0) {
+        return 0;
+      }
+    }
+  }
+  uint8_t checksum = 0;
+  for (size_t i = 0; i <= used; i++) {
+    checksum = checksum * 31 + to[i];
+  }
+  to[used + 1] = checksum;
+  return used + 2;
+}
+
+// Pictures go down the cable as "#" and then base64. If the computer is not
+// keeping up, one is left out, so drawing never has to wait.
+void sendPictureOverUsb() {
+  static uint8_t picture[USB_PICTURE_SIZE];
+  const size_t size = packPicture(picture, sizeof(picture));
+  const String text = base64::encode(picture, size);
+  if (size > 0 && Serial.availableForWrite() >= static_cast<int>(text.length()) + 3) {
+    Serial.print("#");
+    Serial.println(text.c_str());
+  }
+}
 
 void updatePhoneRadio() {
   static bool started = false;
@@ -1450,6 +2053,7 @@ void updatePhoneRadio() {
       return;
     }
     started = true;
+    BLE.setMTU(517);  // Lets a whole picture fit in one message.
     BLEServer server = BLE.createServer();
     server.onConnect([](BLEServer, const BLEConnInfo &) {
       phoneConnected = true;
@@ -1470,6 +2074,8 @@ void updatePhoneRadio() {
     stateCharacteristic = service.createCharacteristic(
         BLEUUID(BLE_STATE_ID), BLEProperty::Read, BLEPermission::ReadOpen);
     stateCharacteristic.setValue("{}");
+    screenCharacteristic = service.createCharacteristic(
+        BLEUUID(BLE_SCREEN_ID), BLEProperty::Read, BLEPermission::ReadOpen);
     server.start();
     BLE.getAdvertising().addServiceUUID(BLEUUID(BLE_SERVICE_ID));
   }
@@ -1509,17 +2115,23 @@ const char *moodName() {
 }
 
 String stateAsJson() {
-  char text[440];
+  int moves = 0;  // One bit for each action that has a move.
+  for (int action = 0; action < MENU_ITEM_COUNT; action++) {
+    moves |= moveMemory.learned[action] << action;
+  }
+  char text[500];
   snprintf(text, sizeof(text),
            "{\"joy\":%d,\"energy\":%d,\"full\":%d,\"level\":%d,\"xp\":%d,\"xpMax\":%d,"
            "\"best\":%d,\"mood\":\"%s\",\"bright\":%d,\"needs\":%d,\"light\":%d,"
            "\"net\":%d,\"sky\":%d,\"temp\":%d,\"city\":\"%s\","
-           "\"id\":\"%s\",\"online\":%d,\"live\":%d}",
+           "\"id\":\"%s\",\"online\":%d,\"live\":%d,\"screen\":1,"
+           "\"moves\":%d,\"learning\":%d,\"teaching\":%d}",
            pet.joy, pet.energy, pet.fullness, petLevel(), xp % XP_PER_LEVEL, XP_PER_LEVEL,
            bestScore, moodName(), settings.brightness, settings.needs, settings.moodLight,
            static_cast<int>(netStatus), static_cast<int>(outsideSky),
            static_cast<int>(outsideTemperature), netSettings.city, petId, settings.online,
-           static_cast<int>(onlineConnected));
+           static_cast<int>(onlineConnected), moves, static_cast<int>(learningPercent),
+           currentView == TEACH_VIEW);
   return String(text);
 }
 
@@ -1616,7 +2228,7 @@ void runCommand(char *command, bool overUsb) {
   }
 
   // Do not interrupt a game, a scene or a flight.
-  if (currentView == GAME_VIEW || sceneStartedAt != 0 || tumbling) {
+  if (currentView == GAME_VIEW || currentView == TEACH_VIEW || sceneStartedAt != 0 || tumbling) {
     return;
   }
   const char *const names[] = {"nap", "play", "feed", "pet"};  // Same order as MENU_ITEMS.
@@ -1624,6 +2236,18 @@ void runCommand(char *command, bool overUsb) {
     if (strcmp(command, names[i]) == 0) {
       doAction(i);
     }
+  }
+  if (strncmp(command, "teach ", 6) == 0) {
+    for (int i = 0; i < MENU_ITEM_COUNT; i++) {
+      if (strcmp(command + 6, names[i]) == 0) {
+        startTeaching(i);
+      }
+    }
+    return;
+  }
+  if (strcmp(command, "forget") == 0) {
+    forgetMoves();
+    return;
   }
   if (strcmp(command, "shake") == 0) {
     currentView = PET_VIEW;
@@ -1680,7 +2304,9 @@ void updateRemote() {
     const char letter = Serial.read();
     if (letter == '\n') {
       line[length] = '\0';
-      if (length > 0 && length < sizeof(line) - 1) {
+      if (strcmp(line, "screen") == 0) {
+        sendPictureOverUsb();
+      } else if (length > 0 && length < sizeof(line) - 1) {
         runCommand(line, true);
         Serial.print("@");  // The web page looks for lines that start with @.
         Serial.println(stateAsJson().c_str());
@@ -1695,6 +2321,15 @@ void updateRemote() {
   if (phoneConnected && millis() - lastStateAt >= 500) {
     lastStateAt = millis();
     stateCharacteristic.setValue(stateAsJson());
+  }
+  static uint32_t lastPictureAt = 0;
+  if (phoneConnected && millis() - lastPictureAt >= BLE_SCREEN_MS) {
+    lastPictureAt = millis();
+    static uint8_t picture[BLE_PICTURE_SIZE];
+    const size_t size = packPicture(picture, sizeof(picture));
+    if (size > 0) {
+      screenCharacteristic.setValue(picture, size);
+    }
   }
   if (restartAdvertising && settings.phone) {
     restartAdvertising = false;
@@ -1726,7 +2361,12 @@ void handleButtonOne(ButtonEvent event) {
   if (event == HOLD_EVENT) {
     if (currentView == PET_VIEW) {
       startGame();
+    } else if (currentView == MENU_VIEW && selectedMenuItem != -1) {
+      startTeaching(selectedMenuItem);
     }
+    return;
+  }
+  if (currentView == TEACH_VIEW) {
     return;
   }
   if (currentView == MENU_VIEW) {
@@ -1743,6 +2383,10 @@ void handleButtonOne(ButtonEvent event) {
 }
 
 void handleButtonTwo(ButtonEvent event) {
+  if (currentView == TEACH_VIEW) {
+    currentView = PET_VIEW;  // Stop teaching.
+    return;
+  }
   if (event == HOLD_EVENT) {
     if (currentView == SETTINGS_VIEW) {
       currentView = PET_VIEW;
@@ -2516,6 +3160,46 @@ void drawGame() {
   display.fillRect(left + BASKET_WIDTH - 2, BASKET_Y - 1, 2, 5, SSD1306_WHITE);
 }
 
+void drawTeach() {
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(1);
+  display.setCursor(4, 2);
+  display.print("MOVE FOR ");
+  display.print(MENU_ITEMS[teachAction].label);
+  for (int i = 0; i < MOVE_EXAMPLES; i++) {  // One dot for each example.
+    const int x = 24 + i * 20;
+    if (i < teachCount || (teachEndsAt != 0 && teachCount < 0)) {
+      display.fillCircle(x, 20, 5, SSD1306_WHITE);
+    } else {
+      display.drawCircle(x, 20, 5, SSD1306_WHITE);
+    }
+  }
+  if (teachEndsAt != 0) {
+    display.setCursor(4, 34);
+    display.print(teachMessage);
+    if (teachCount < 0) {
+      display.print(" ");
+      display.print(MENU_ITEMS[-1 - teachCount].label);
+    }
+    display.setCursor(4, 46);
+    if (strcmp(teachMessage, "GOT IT!") != 0) {
+      display.print("TRY AGAIN");
+    } else if (learningPercent >= 0) {
+      display.print("LEARNING ");
+      display.print(static_cast<int>(learningPercent));
+      display.print("%");
+    } else {
+      display.print("NOW TRY IT");
+    }
+    return;
+  }
+  display.setCursor(4, 34);
+  display.print(waitForQuiet ? "HOLD STILL..." : moving ? "WATCHING..." : "DO YOUR MOVE!");
+  display.setCursor(4, 54);
+  display.print("2: STOP");
+}
+
 void drawSettings() {
   display.clearDisplay();
   display.setTextSize(1);
@@ -2554,6 +3238,8 @@ void drawCurrentView() {
     drawGame();
   } else if (currentView == SETTINGS_VIEW) {
     drawSettings();
+  } else if (currentView == TEACH_VIEW) {
+    drawTeach();
   } else if (currentView == STATS_VIEW) {
     drawStats();
   } else {
@@ -2563,6 +3249,7 @@ void drawCurrentView() {
 }
 
 void setup() {
+  Serial.setTxBufferSize(2048);  // Room for a whole picture of the screen.
   Serial.begin(115200);
   Serial.setTxTimeoutMs(5);  // Never let a computer that isn't listening hold Starbie up.
   pinMode(LED_RED_PIN, OUTPUT);
@@ -2603,6 +3290,7 @@ void setup() {
   phoneCommands = xQueueCreate(6, COMMAND_SIZE);
   makePetId();
   onlineCommands = xQueueCreate(4, sizeof(uint8_t));
+  loadMoves();
   updatePhoneRadio();
   xTaskCreate(netTask, "net", 10240, nullptr, 1, nullptr);
 }
@@ -2613,6 +3301,7 @@ void forgetTimers() {
   const uint32_t now = millis();
   petHopStartedAt = nappingUntil = sceneStartedAt = landingStartedAt = 0;
   dizzyUntil = angryUntil = levelUpEndsAt = sayUntil = toyFreeUntil = 0;
+  teachEndsAt = teachEndsAt != 0 ? now + 1000 : 0;
   pauseStartsAt = now + 6000;
   pauseEndsAt = now + 8000;
   for (Spark &spark : sparks) {
@@ -2650,6 +3339,7 @@ void loop() {
   } else {
     checkForShake();
   }
+  updateMoves();
   if (currentView == PET_VIEW) {
     updateTumble();
     updateToy();

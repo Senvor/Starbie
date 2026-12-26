@@ -87,7 +87,7 @@ Starbie has two buttons. Each one does something different when you tap it and w
 | Where you are | Tap Button 1 (SW1) | Hold Button 1 | Tap Button 2 (SW2) | Hold Button 2 |
 |---|---|---|---|---|
 | Pet | Open the menu | Play Star Catch | Stats | Settings |
-| Menu | Confirm the choice | - | Stats | Settings |
+| Menu | Confirm the choice | Teach a move for the choice | Stats | Settings |
 | Stats and level | Open the menu | - | Next page | Settings |
 | Star Catch | Play again (after game over) | - | Back to the pet | - |
 | Settings | Change the value | - | Next setting | Back to the pet |
@@ -104,6 +104,16 @@ Hold **Button 1** to start. Tilt Starbie to slide the basket and catch the falli
 ### Levels
 
 Every menu action gives 2 XP and every star you catch gives 1 XP. Each level takes 25 XP. Your level, XP and best score are on the second stats page.
+
+### Teach it your moves
+
+Starbie can learn moves that you make up, with a tiny neural network that runs and learns on the ESP32-C3 itself.
+
+1. Open the menu, tilt to an action and **hold Button 1**. You can also start from the [remote page](https://starbie.senvor.dev).
+2. Hold still for a moment, then do your move. Do it 5 times, and stop after each one.
+3. Wait a few seconds while it learns. From then on, doing that move on the pet screen does that action.
+
+Each action can have one move, of up to 2 seconds. The motion sensor's acceleration and turning become 73 numbers, which go through 16 neurons to 5 answers: one for each action, and "none of these". Your 5 examples are varied a little to make more, and invented wrong moves teach it what to ignore. The examples are saved on the board, and it learns from them again each time it's switched on.
 
 ### Settings
 
@@ -122,6 +132,7 @@ Every menu action gives 2 XP and every star you catch gives 1 XP. Each level tak
 
 - **On an Android phone**, open it in Chrome and connect by Bluetooth. You can feed, pet, play, shake and make Starbie say something.
 - **On a computer**, open it in Chrome or Edge and connect by USB. Close the Arduino Serial Monitor first, since only one program can use the port.
+- **The real screen:** once connected by USB or Bluetooth, the page shows what is really on Starbie's screen, live. Online visitors don't get this, because your clock, weather and messages would be public. They see an animated Starbie instead.
 - **Clock and weather:** connect by USB, then enter your Wi-Fi name, password and city. The password is saved on the board only. It is never in this repo, and the firmware refuses to take it over Bluetooth. The home screen then shows the time and the weather, and when it rains or snows outside, it does on the screen too.
 
 - **Let anyone play:** with Wi-Fi set up, tick "Let anyone online play with my Starbie" on the page over USB and share the link it shows. Visitors can feed, play, pet, nap, shake and say hi, one every few seconds. They can't write text, change settings, or see your city or Wi-Fi.
