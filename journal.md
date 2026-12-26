@@ -64,7 +64,7 @@ Once they show up, I'll solder everything in, push the code and test if everythi
 
 ### Day 2 (Firmware, Soldering & First Light)
 
-**3h 30m**
+**5h 45m** (total, including installs, PC restarts and breaks)
 
 **Getting the firmware on**
 
