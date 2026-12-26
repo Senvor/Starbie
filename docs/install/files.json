@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
+  "version": "2.4.1",
   "files": [
     {
       "name": "bootloader.bin.gz",
@@ -22,8 +22,8 @@
     {
       "name": "app.bin.gz",
       "offset": 65536,
-      "size": 1055314,
-      "sha256": "d8fa1733b4b941dc2d436909f98b0321b22b695c9d51572011439f9b2051bbcd"
+      "size": 1055634,
+      "sha256": "e369864519807f0b96fa68e8bd05cd1d0b2cb25eb2fcad68f61109de4cc8ddf2"
     }
   ]
 }

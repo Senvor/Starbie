@@ -152,7 +152,14 @@ const uint32_t SAY_MS = 8000;
 // words, links and phone numbers, but no filter catches everything. Visitors can't
 // change settings, or see your city or Wi-Fi. Messages go through a free public
 // server, so never add anything private to publicStateAsJson().
-const char *const ONLINE_SERVER = "mqtts://broker.hivemq.com:8883";
+// The server is tried in these ways, in turn. The first one needs the least memory:
+// everything here is public, so encrypting it would protect nothing.
+const char *const ONLINE_SERVERS[] = {
+  "mqtt://broker.hivemq.com:1883",
+  "ws://broker.hivemq.com:8000/mqtt",   // For networks that block the first one.
+  "mqtts://broker.hivemq.com:8883",
+};
+const uint32_t ONLINE_GIVE_UP_MS = 30000;
 const uint32_t ONLINE_COOLDOWN_MS = 4000;  // Everybody shares this one wait.
 const uint32_t ONLINE_STATE_MS = 15000;
 
@@ -464,6 +471,7 @@ const int BASKET_WIDTH = 24;
 const int BASKET_Y = 58;
 
 bool isNapping();
+void startOnline();
 void handleButtonOne(ButtonEvent event);
 void handleButtonTwo(ButtonEvent event);
 
@@ -1122,8 +1130,8 @@ void doAction(int action) {
 // ------------------------------ Learned moves ------------------------------
 MoveMemory moveMemory;               // Only the main loop uses this one...
 MoveMemory studyMemory;              // ...and only the learning task this one.
-MoveBrain brains[2];                 // One is in use while the other one learns.
-volatile int brainInUse = -1;        // -1 means that nothing was learned yet.
+MoveBrain *brain = nullptr;          // The one in use. Nothing was learned yet without one.
+MoveBrain *volatile newBrain = nullptr;  // Finished learning, and not in use yet.
 volatile int learningPercent = -1;   // -1 means that it is not learning now.
 bool learnAgain = false;
 MotionSample motion[MOVE_MAX_SAMPLES];
@@ -1362,9 +1370,11 @@ void studyMoves(MoveBrain &brain) {
 }
 
 void learningTask(void *) {
-  const int next = brainInUse == 0 ? 1 : 0;
-  studyMoves(brains[next]);
-  brainInUse = next;
+  MoveBrain *next = static_cast<MoveBrain *>(malloc(sizeof(MoveBrain)));
+  if (next) {
+    studyMoves(*next);
+    newBrain = next;  // updateMoves() starts using it.
+  }
   learningPercent = -1;
   vTaskDelete(nullptr);
 }
@@ -1383,7 +1393,8 @@ void startLearning() {
     any = any || learned;
   }
   if (!any) {
-    brainInUse = -1;
+    free(brain);
+    brain = nullptr;
     return;
   }
   learningPercent = 0;
@@ -1408,7 +1419,7 @@ void forgetMoves() {
 // Says which action a move belongs to, or -1. The network has to be sure, and
 // the move has to look like one that you really showed.
 int recognizeMove(const Move &move) {
-  if (brainInUse < 0) {
+  if (!brain) {
     return -1;
   }
   float input[MOVE_INPUTS];
@@ -1417,7 +1428,7 @@ int recognizeMove(const Move &move) {
   for (int i = 0; i < MOVE_INPUTS; i++) {
     input[i] = move.values[i] / 100.0f;
   }
-  think(brains[brainInUse], input, neurons, answers);
+  think(*brain, input, neurons, answers);
   int best = 0;
   for (int a = 1; a < MOVE_ANSWERS; a++) {
     if (answers[a] > answers[best]) {
@@ -1490,6 +1501,11 @@ void useMove(const Move &move) {
 
 // Watches the motion sensor for something that starts and stops: one move.
 void updateMoves() {
+  if (newBrain && learningPercent < 0) {
+    free(brain);
+    brain = newBrain;
+    newBrain = nullptr;
+  }
   if (learnAgain && learningPercent < 0) {
     startLearning();
   }
@@ -1502,7 +1518,7 @@ void updateMoves() {
     currentView = PET_VIEW;
   }
   const bool teaching = currentView == TEACH_VIEW && teachEndsAt == 0;
-  const bool watching = teaching || (currentView == PET_VIEW && brainInUse >= 0 && sceneStartedAt == 0);
+  const bool watching = teaching || (currentView == PET_VIEW && brain && sceneStartedAt == 0);
   if (!mpuFound || !watching) {
     moving = false;
     motionCount = 0;
@@ -1767,7 +1783,10 @@ bool downloadFrom(const String &url, String &answer) {
 }
 
 bool download(const String &address, String &answer) {
-  return downloadFrom("https://" + address, answer) || downloadFrom("http://" + address, answer);
+  // A secure connection needs two big blocks of memory. Without those, don't even try.
+  const bool enoughMemory = ESP.getFreeHeap() > 60000 && ESP.getMaxAllocHeap() > 20000;
+  return (enoughMemory && downloadFrom("https://" + address, answer)) ||
+         downloadFrom("http://" + address, answer);
 }
 
 int skyFromCode(int code) {
@@ -1793,6 +1812,9 @@ int updateFromInternet(const NetSettings &wanted) {
     }
   }
 
+  if (settings.online) {
+    startOnline();  // Visitors don't have to wait for the weather.
+  }
   configTime(0, 0, "pool.ntp.org", "time.google.com");
   for (int i = 0; i < 40 && time(nullptr) < 1700000000; i++) {
     delay(250);
@@ -1844,6 +1866,9 @@ const int ONLINE_COMMAND_COUNT = sizeof(ONLINE_COMMANDS) / sizeof(ONLINE_COMMAND
 QueueHandle_t onlineCommands = nullptr;
 esp_mqtt_client_handle_t onlineClient = nullptr;
 volatile bool onlineConnected = false;
+volatile int onlineError = 0;             // Why it could not connect. 0 is no error.
+volatile uint32_t onlineTryingSince = 0;
+int onlineServer = 0;                     // Which one of ONLINE_SERVERS.
 char petId[9] = "";
 char commandTopic[32] = "";
 char stateTopic[32] = "";
@@ -1866,8 +1891,19 @@ void onOnlineEvent(void *, esp_event_base_t, int32_t id, void *data) {
   if (id == MQTT_EVENT_CONNECTED) {
     esp_mqtt_client_subscribe(event->client, commandTopic, 0);
     onlineConnected = true;
+    onlineError = 0;
   } else if (id == MQTT_EVENT_DISCONNECTED) {
+    if (onlineConnected) {
+      onlineTryingSince = millis();
+    }
     onlineConnected = false;
+  } else if (id == MQTT_EVENT_ERROR && event->error_handle) {
+    const int secureError = event->error_handle->esp_tls_last_esp_err;
+    const int refused = event->error_handle->connect_return_code;
+    onlineError = secureError ? secureError : refused ? refused : event->error_handle->esp_transport_sock_errno;
+    if (onlineError == 0) {
+      onlineError = -1;
+    }
   } else if (id == MQTT_EVENT_DATA && !event->retain) {
     for (uint8_t i = 0; i < ONLINE_COMMAND_COUNT; i++) {
       const int length = strlen(ONLINE_COMMANDS[i]);
@@ -1894,14 +1930,15 @@ void startOnline() {
   static char clientName[20];
   snprintf(clientName, sizeof(clientName), "starbie-%s", petId);
   esp_mqtt_client_config_t config = {};
-  config.broker.address.uri = ONLINE_SERVER;
+  config.broker.address.uri = ONLINE_SERVERS[onlineServer];
   config.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
   config.credentials.client_id = clientName;
   config.session.keepalive = 30;
   config.session.last_will.topic = stateTopic;  // Sent for us if Starbie disappears.
   config.session.last_will.msg = "{\"on\":0}";
   config.session.last_will.retain = 1;
-  config.network.reconnect_timeout_ms = 15000;
+  config.network.reconnect_timeout_ms = 10000;
+  onlineTryingSince = millis();
   onlineClient = esp_mqtt_client_init(&config);
   if (onlineClient) {
     esp_mqtt_client_register_event(onlineClient, MQTT_EVENT_ANY, onOnlineEvent, nullptr);
@@ -1952,6 +1989,12 @@ void netTask(void *) {
         WiFi.mode(WIFI_OFF);
       }
       lastTryAt = millis();
+    }
+    if (onlineClient && !onlineConnected && WiFi.status() == WL_CONNECTED &&
+        millis() - onlineTryingSince >= ONLINE_GIVE_UP_MS) {
+      stopOnline();  // Try the next way to reach the server.
+      onlineServer = (onlineServer + 1) % (sizeof(ONLINE_SERVERS) / sizeof(ONLINE_SERVERS[0]));
+      startOnline();
     }
     delay(500);
   }
@@ -2178,13 +2221,15 @@ String stateAsJson() {
            "\"best\":%d,\"mood\":\"%s\",\"bright\":%d,\"needs\":%d,\"light\":%d,"
            "\"net\":%d,\"sky\":%d,\"temp\":%d,\"city\":\"%s\","
            "\"id\":\"%s\",\"online\":%d,\"live\":%d,\"screen\":1,"
-           "\"moves\":%d,\"learning\":%d,\"teaching\":%d,\"sleep\":%d}",
+           "\"moves\":%d,\"learning\":%d,\"teaching\":%d,\"sleep\":%d,"
+           "\"free\":%d,\"error\":%d}",
            pet.joy, pet.energy, pet.fullness, petLevel(), xp % XP_PER_LEVEL, XP_PER_LEVEL,
            bestScore, moodName(), settings.brightness, settings.needs, settings.moodLight,
            static_cast<int>(netStatus), static_cast<int>(outsideSky),
            static_cast<int>(outsideTemperature), netSettings.city, petId, settings.online,
            static_cast<int>(onlineConnected), moves, static_cast<int>(learningPercent),
-           currentView == TEACH_VIEW, settings.autoSleep);
+           currentView == TEACH_VIEW, settings.autoSleep,
+           static_cast<int>(ESP.getFreeHeap() / 1024), static_cast<int>(onlineError));
   return String(text);
 }
 

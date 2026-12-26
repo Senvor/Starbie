@@ -371,7 +371,8 @@ function showOwner() {
   $('online').disabled = !(known && pet.id); if (known) $('online').checked = !!pet.online;
   $('share').hidden = !(known && pet.id && pet.online); if (known && pet.id) $('shareLink').value = 'https://starbie.senvor.dev/?pet=' + pet.id;
   $('onlineStatus').textContent = !usb ? 'Connect by Bluetooth or USB to change this.' : !known ? '' : !pet.id ? 'Your Starbie needs the newest code for this. Use "Install on a board" at the top.'
-    : !pet.online ? '' : pet.net === 0 ? 'Now add your Wi-Fi above, and it goes online.' : pet.live ? "It's online. Share your link!" : 'Going online. This can take a minute.';
+    : !pet.online ? '' : pet.net === 0 ? 'Now add your Wi-Fi above, and it goes online.' : pet.live ? "It's online. Share your link!" : pet.net === 3 ? 'It needs Wi-Fi first. See above.' : Date.now() - (link.waiting = link.waiting || Date.now()) < 100000 ? 'Going online. This can take a minute.' : `Still trying to go online. (Error ${pet.error}, ${pet.free} KB of memory free)`;
+  if (link && pet.live) link.waiting = 0;
 }
 
 // ---------- The board's real screen ----------
