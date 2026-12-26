@@ -62,7 +62,7 @@ I assembled the board with the pin headers and plugged it in, but nothing happen
 
 Once they show up, I'll solder everything in, push the code and test if everything works properly. I can't fully lock in on the project right now since I have a lot of school notes pending 😭, but I'll get back to it as soon as the parts arrive.
 
-### Day 2 (Firmware, Soldering & First Light)
+### Day 2, Part 1 (Firmware, Soldering & First Light)
 
 **5h 45m**
 
