@@ -17,6 +17,10 @@
 #include <DHT.h>
 #include <Preferences.h>
 #include <math.h>
+#include <time.h>
+#include <BLE.h>  // Needs version 4 or newer of the "esp32" boards package.
+#include <HTTPClient.h>
+#include <WiFi.h>
 
 // =========================== BEGINNER SETTINGS ===========================
 // Everything most builders will want to customize is in this one section.
@@ -113,6 +117,19 @@ const int GAME_ENERGY_COST = -5;
 
 // When NEEDS is ON in the settings, every stat drops by 1 this often.
 const uint32_t NEEDS_INTERVAL_MS = 5UL * 60UL * 1000UL;
+
+// --- Phone remote, clock and weather ---------------------------------------
+// The remote is a web page: https://starbie.senvor.dev. It uses Bluetooth on a
+// phone and the USB cable on a computer. Wi-Fi is only for the clock and the
+// weather. You type its password into that page over USB, and it is saved on the
+// board, so it must never be written in this file.
+const char *const BLE_NAME = "Starbie";
+const char *const BLE_SERVICE_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00001";
+const char *const BLE_COMMAND_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00002";
+const char *const BLE_STATE_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003";
+const uint32_t WEATHER_INTERVAL_MS = 20UL * 60UL * 1000UL;
+const uint32_t WEATHER_RETRY_MS = 2UL * 60UL * 1000UL;
+const uint32_t SAY_MS = 8000;
 
 // --- Your pet's bitmap and animation -------------------------------------
 // This is a 32 by 32, one-bit drawing of Starbie.
@@ -258,10 +275,17 @@ struct Settings {
   uint8_t autoSleep;
   uint8_t needs;
   uint8_t moodLight;
+  uint8_t phone;
 };
 
-const int SETTING_COUNT = 4;
-const char *const SETTING_NAMES[SETTING_COUNT] = {"BRIGHT", "SLEEP", "NEEDS", "LIGHT"};
+struct NetSettings {
+  char network[33];
+  char password[65];
+  char city[41];
+};
+
+const int SETTING_COUNT = 5;
+const char *const SETTING_NAMES[SETTING_COUNT] = {"BRIGHT", "SLEEP", "NEEDS", "LIGHT", "PHONE"};
 const char *const BRIGHTNESS_NAMES[] = {"LOW", "MID", "MAX"};
 const uint8_t BRIGHTNESS_VALUES[] = {1, 80, 207};
 const char *const SLEEP_NAMES[] = {"OFF", "1 MIN", "5 MIN"};
@@ -341,7 +365,7 @@ const int SPARK_COUNT = 16;
 Spark sparks[SPARK_COUNT];
 int nextSpark = 0;
 
-Settings settings = {2, 2, 0, 1};  // MAX brightness, 5 min sleep, no needs, light on
+Settings settings = {2, 2, 0, 1, 1};  // MAX, 5 min, no needs, light on, phone on
 int selectedSetting = 0;
 int xp = 0;
 int bestScore = 0;
@@ -402,6 +426,7 @@ void loadPet() {
   settings.autoSleep = constrain(static_cast<int>(preferences.getInt("sleep", 2)), 0, 2);
   settings.needs = constrain(static_cast<int>(preferences.getInt("needs", 0)), 0, 1);
   settings.moodLight = constrain(static_cast<int>(preferences.getInt("light", 1)), 0, 1);
+  settings.phone = constrain(static_cast<int>(preferences.getInt("phone", 1)), 0, 1);
 }
 
 void saveSettings() {
@@ -409,6 +434,7 @@ void saveSettings() {
   preferences.putInt("sleep", settings.autoSleep);
   preferences.putInt("needs", settings.needs);
   preferences.putInt("light", settings.moodLight);
+  preferences.putInt("phone", settings.phone);
 }
 
 void applyBrightness() {
@@ -939,6 +965,15 @@ void updateToy() {
   }
 }
 
+void shakePet() {
+  lastShakeAt = millis();
+  lastActivityAt = lastShakeAt;
+  nappingUntil = 0;  // A shake wakes a sleeping pet right away.
+  startTumble(true);
+  changePet(SHAKE_JOY_CHANGE, SHAKE_ENERGY_CHANGE, SHAKE_FULLNESS_CHANGE);
+  savePet();
+}
+
 void checkForShake() {
   if (!mpuFound || currentView != PET_VIEW) {
     return;
@@ -950,12 +985,7 @@ void checkForShake() {
   const uint32_t now = millis();
   if (fabsf(magnitude - STANDARD_GRAVITY) >= SHAKE_THRESHOLD &&
       now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
-    lastShakeAt = now;
-    lastActivityAt = now;
-    nappingUntil = 0;  // A shake wakes a sleeping pet right away.
-    startTumble(true);
-    changePet(SHAKE_JOY_CHANGE, SHAKE_ENERGY_CHANGE, SHAKE_FULLNESS_CHANGE);
-    savePet();
+    shakePet();
   }
 }
 
@@ -969,12 +999,8 @@ void openMenu() {
   menuCenterAccelerationY = accelerationY;
 }
 
-void chooseMenuItem() {
-  if (selectedMenuItem == -1) {
-    return;  // Keep the menu open until the ball reaches a choice.
-  }
-
-  const MenuItem &item = MENU_ITEMS[selectedMenuItem];
+void doAction(int action) {
+  const MenuItem &item = MENU_ITEMS[action];
   if (sceneStartedAt != 0) {
     petX = lastDrawnPetX;  // This choice interrupts the scene before it.
   }
@@ -1000,6 +1026,12 @@ void chooseMenuItem() {
     }
   }
   currentView = PET_VIEW;
+}
+
+void chooseMenuItem() {
+  if (selectedMenuItem != -1) {  // Keep the menu open until the ball reaches a choice.
+    doAction(selectedMenuItem);
+  }
 }
 
 void dropNewStar() {
@@ -1105,6 +1137,392 @@ void updateNeeds() {
   }
 }
 
+// ---------------------------- Clock and weather ----------------------------
+// This runs in its own task, so a slow internet connection never makes Starbie
+// stutter. Wi-Fi is switched off again as soon as the job is done.
+enum NetStatus {
+  NET_NOT_SET_UP,
+  NET_WORKING,
+  NET_OK,
+  NET_NO_WIFI,      // Wrong password, or the network is out of reach.
+  NET_NO_CITY,
+  NET_NO_INTERNET,
+};
+
+enum Sky {
+  SKY_UNKNOWN,
+  SKY_SUN,
+  SKY_CLOUD,
+  SKY_RAIN,
+  SKY_SNOW,
+};
+
+NetSettings netSettings = {"", "", ""};
+SemaphoreHandle_t netLock = nullptr;  // Guards netSettings between the two tasks.
+volatile bool netRefresh = true;
+volatile int netStatus = NET_NOT_SET_UP;
+volatile int outsideTemperature = 0;
+volatile int outsideSky = SKY_UNKNOWN;
+volatile int32_t clockOffset = 19800;  // Seconds from UTC. India until the weather says otherwise.
+
+void copyText(char *to, const char *from, size_t size) {
+  strncpy(to, from, size - 1);
+  to[size - 1] = '\0';
+}
+
+void loadNetSettings() {
+  copyText(netSettings.network, preferences.getString("ssid", "").c_str(), sizeof(netSettings.network));
+  copyText(netSettings.password, preferences.getString("pass", "").c_str(), sizeof(netSettings.password));
+  copyText(netSettings.city, preferences.getString("city", "").c_str(), sizeof(netSettings.city));
+}
+
+// Finds "name": in a JSON text and reads the number after it.
+bool readJsonNumber(const String &json, const char *name, int from, float &value) {
+  const String key = String("\"") + name + "\":";
+  const int at = json.indexOf(key, from);
+  if (at < 0) {
+    return false;
+  }
+  value = json.substring(at + key.length(), at + key.length() + 16).toFloat();
+  return true;
+}
+
+String encodeForUrl(const char *text) {
+  String result;
+  for (; *text; text++) {
+    if (isalnum(static_cast<unsigned char>(*text))) {
+      result += *text;
+    } else {
+      char code[4];
+      snprintf(code, sizeof(code), "%%%02X", static_cast<unsigned char>(*text));
+      result += code;
+    }
+  }
+  return result;
+}
+
+bool downloadFrom(const String &url, String &answer) {
+  HTTPClient http;
+  http.setConnectTimeout(8000);
+  http.setTimeout(8000);
+  if (!http.begin(url)) {
+    return false;
+  }
+  const bool worked = http.GET() == 200;
+  if (worked) {
+    answer = http.getString();
+  }
+  http.end();
+  return worked;
+}
+
+bool download(const String &address, String &answer) {
+  return downloadFrom("https://" + address, answer) || downloadFrom("http://" + address, answer);
+}
+
+int skyFromCode(int code) {
+  if (code <= 1) {
+    return SKY_SUN;
+  }
+  if (code <= 48) {
+    return SKY_CLOUD;
+  }
+  return (code >= 71 && code <= 77) || code == 85 || code == 86 ? SKY_SNOW : SKY_RAIN;
+}
+
+// The weather comes from open-meteo.com, which is free and needs no key.
+int updateFromInternet(const NetSettings &wanted) {
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(wanted.network, wanted.password);
+  for (int i = 0; i < 80 && WiFi.status() != WL_CONNECTED; i++) {
+    delay(250);
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    return NET_NO_WIFI;
+  }
+
+  configTime(0, 0, "pool.ntp.org", "time.google.com");
+  for (int i = 0; i < 40 && time(nullptr) < 1700000000; i++) {
+    delay(250);
+  }
+  if (wanted.city[0] == '\0') {
+    return time(nullptr) > 1700000000 ? NET_OK : NET_NO_INTERNET;
+  }
+
+  String answer;
+  float latitude;
+  float longitude;
+  if (!download(String("geocoding-api.open-meteo.com/v1/search?count=1&name=") +
+                encodeForUrl(wanted.city), answer)) {
+    return NET_NO_INTERNET;
+  }
+  if (!readJsonNumber(answer, "latitude", 0, latitude) ||
+      !readJsonNumber(answer, "longitude", 0, longitude)) {
+    return NET_NO_CITY;
+  }
+  if (!download(String("api.open-meteo.com/v1/forecast?timezone=auto") +
+                "&current=temperature_2m,weather_code&latitude=" + String(latitude, 3) +
+                "&longitude=" + String(longitude, 3), answer)) {
+    return NET_NO_INTERNET;
+  }
+  float offset;
+  float temperature;
+  float code;
+  const int current = answer.indexOf("\"current\":");
+  if (current < 0 || !readJsonNumber(answer, "utc_offset_seconds", 0, offset) ||
+      !readJsonNumber(answer, "temperature_2m", current, temperature) ||
+      !readJsonNumber(answer, "weather_code", current, code)) {
+    return NET_NO_INTERNET;
+  }
+  clockOffset = static_cast<int32_t>(offset);
+  outsideTemperature = static_cast<int>(lroundf(temperature));
+  outsideSky = skyFromCode(static_cast<int>(code));
+  return NET_OK;
+}
+
+void netTask(void *) {
+  uint32_t lastTryAt = 0;
+  for (;;) {
+    const uint32_t wait = netStatus == NET_OK ? WEATHER_INTERVAL_MS : WEATHER_RETRY_MS;
+    if (netRefresh || millis() - lastTryAt >= wait) {
+      netRefresh = false;
+      NetSettings wanted;
+      xSemaphoreTake(netLock, portMAX_DELAY);
+      wanted = netSettings;
+      xSemaphoreGive(netLock);
+      if (wanted.network[0] == '\0') {
+        netStatus = NET_NOT_SET_UP;
+      } else {
+        netStatus = NET_WORKING;
+        netStatus = updateFromInternet(wanted);
+        WiFi.disconnect(true);
+        WiFi.mode(WIFI_OFF);
+      }
+      lastTryAt = millis();
+    }
+    delay(500);
+  }
+}
+
+bool clockIsSet() {
+  return time(nullptr) > 1700000000;
+}
+
+// ------------------------------ Phone remote -------------------------------
+const int COMMAND_SIZE = 160;
+QueueHandle_t phoneCommands = nullptr;
+BLECharacteristic stateCharacteristic;
+volatile bool phoneConnected = false;
+volatile bool restartAdvertising = false;
+char sayText[21] = "";
+uint32_t sayUntil = 0;
+
+void updatePhoneRadio() {
+  static bool started = false;
+  if (settings.phone && !started) {
+    if (!BLE.begin(BLE_NAME)) {
+      Serial.println("Bluetooth did not start.");
+      return;
+    }
+    started = true;
+    BLEServer server = BLE.createServer();
+    server.onConnect([](BLEServer, const BLEConnInfo &) {
+      phoneConnected = true;
+    });
+    server.onDisconnect([](BLEServer, const BLEConnInfo &, uint8_t) {
+      phoneConnected = false;
+      restartAdvertising = true;
+    });
+    BLEService service = server.createService(BLEUUID(BLE_SERVICE_ID));
+    BLECharacteristic commands = service.createCharacteristic(
+        BLEUUID(BLE_COMMAND_ID), BLEProperty::Write, BLEPermission::WriteOpen);
+    // This runs in the Bluetooth task, so the command only goes into a queue.
+    commands.onWrite([](BLECharacteristic characteristic, const BLEConnInfo &) {
+      char command[COMMAND_SIZE] = "";
+      copyText(command, characteristic.getStringValue().c_str(), sizeof(command));
+      xQueueSend(phoneCommands, command, 0);
+    });
+    stateCharacteristic = service.createCharacteristic(
+        BLEUUID(BLE_STATE_ID), BLEProperty::Read, BLEPermission::ReadOpen);
+    stateCharacteristic.setValue("{}");
+    server.start();
+    BLE.getAdvertising().addServiceUUID(BLEUUID(BLE_SERVICE_ID));
+  }
+  if (!started) {
+    return;
+  }
+  if (settings.phone) {
+    BLE.startAdvertising();
+  } else {
+    BLE.stopAdvertising();
+  }
+}
+
+const char *moodName() {
+  if (tumbling) {
+    return "flying";
+  }
+  if (isNapping()) {
+    return "asleep";
+  }
+  if (millis() < dizzyUntil) {
+    return "dizzy";
+  }
+  if (millis() < angryUntil) {
+    return "angry";
+  }
+  if (sceneStartedAt != 0) {
+    return "busy";
+  }
+  if (pet.fullness <= 25) {
+    return "hungry";
+  }
+  if (pet.energy <= 25) {
+    return "sleepy";
+  }
+  return pet.joy <= 25 ? "bored" : "happy";
+}
+
+String stateAsJson() {
+  char text[320];
+  snprintf(text, sizeof(text),
+           "{\"joy\":%d,\"energy\":%d,\"full\":%d,\"level\":%d,\"xp\":%d,\"xpMax\":%d,"
+           "\"best\":%d,\"mood\":\"%s\",\"bright\":%d,\"needs\":%d,\"light\":%d,"
+           "\"net\":%d,\"sky\":%d,\"temp\":%d,\"city\":\"%s\"}",
+           pet.joy, pet.energy, pet.fullness, petLevel(), xp % XP_PER_LEVEL, XP_PER_LEVEL,
+           bestScore, moodName(), settings.brightness, settings.needs, settings.moodLight,
+           static_cast<int>(netStatus), static_cast<int>(outsideSky),
+           static_cast<int>(outsideTemperature), netSettings.city);
+  return String(text);
+}
+
+// Keeps plain characters only, so a text is always safe to show and to send.
+void cleanText(char *text) {
+  char *to = text;
+  for (; *text; text++) {
+    if (*text >= ' ' && *text <= '~' && *text != '"' && *text != '\\') {
+      *to++ = *text;
+    }
+  }
+  *to = '\0';
+}
+
+// Wi-Fi details arrive as "wifi<TAB>network<TAB>password<TAB>city". They are
+// only accepted over the USB cable, because Bluetooth could be listened to.
+void saveWifi(char *details) {
+  char *password = strchr(details, '\t');
+  char *city = password ? strchr(password + 1, '\t') : nullptr;
+  if (!city) {
+    return;
+  }
+  *password++ = '\0';
+  *city++ = '\0';
+  cleanText(city);
+  xSemaphoreTake(netLock, portMAX_DELAY);
+  copyText(netSettings.network, details, sizeof(netSettings.network));
+  copyText(netSettings.password, password, sizeof(netSettings.password));
+  copyText(netSettings.city, city, sizeof(netSettings.city));
+  xSemaphoreGive(netLock);
+  preferences.putString("ssid", netSettings.network);
+  preferences.putString("pass", netSettings.password);
+  preferences.putString("city", netSettings.city);
+  outsideSky = SKY_UNKNOWN;
+  netStatus = netSettings.network[0] ? NET_WORKING : NET_NOT_SET_UP;
+  netRefresh = true;
+}
+
+void runCommand(char *command, bool overUsb) {
+  if (strcmp(command, "state") == 0) {
+    return;
+  }
+  if (strncmp(command, "wifi\t", 5) == 0) {
+    if (overUsb) {
+      saveWifi(command + 5);
+    }
+    return;
+  }
+
+  lastActivityAt = millis();
+  if (screenAsleep) {
+    wakeScreen();
+  }
+  if (strncmp(command, "say ", 4) == 0) {
+    cleanText(command + 4);
+    copyText(sayText, command + 4, sizeof(sayText));
+    sayUntil = sayText[0] ? millis() + SAY_MS : 0;
+    return;
+  }
+  if (strncmp(command, "bright ", 7) == 0) {
+    settings.brightness = constrain(atoi(command + 7), 0, 2);
+    applyBrightness();
+    saveSettings();
+    return;
+  }
+  if (strncmp(command, "needs ", 6) == 0) {
+    settings.needs = atoi(command + 6) != 0;
+    saveSettings();
+    return;
+  }
+  if (strncmp(command, "light ", 6) == 0) {
+    settings.moodLight = atoi(command + 6) != 0;
+    saveSettings();
+    return;
+  }
+
+  // Do not interrupt a game, a scene or a flight.
+  if (currentView == GAME_VIEW || sceneStartedAt != 0 || tumbling) {
+    return;
+  }
+  const char *const names[] = {"nap", "play", "feed", "pet"};  // Same order as MENU_ITEMS.
+  for (int i = 0; i < MENU_ITEM_COUNT; i++) {
+    if (strcmp(command, names[i]) == 0) {
+      doAction(i);
+    }
+  }
+  if (strcmp(command, "shake") == 0) {
+    currentView = PET_VIEW;
+    shakePet();
+    tumbleSpeedX = random(0, 2) ? PHYSICS_MAX_SPEED : -PHYSICS_MAX_SPEED;
+    tumbleSpeedY = -PHYSICS_MAX_SPEED;
+  }
+}
+
+void updateRemote() {
+  char command[COMMAND_SIZE];
+  while (phoneCommands && xQueueReceive(phoneCommands, command, 0) == pdTRUE) {
+    if (settings.phone) {
+      runCommand(command, false);
+    }
+  }
+
+  static char line[COMMAND_SIZE];
+  static size_t length = 0;
+  while (Serial.available() > 0) {
+    const char letter = Serial.read();
+    if (letter == '\n') {
+      line[length] = '\0';
+      if (length > 0 && length < sizeof(line) - 1) {
+        runCommand(line, true);
+        Serial.print("@");  // The web page looks for lines that start with @.
+        Serial.println(stateAsJson().c_str());
+      }
+      length = 0;
+    } else if (letter != '\r' && length < sizeof(line) - 1) {
+      line[length++] = letter;
+    }
+  }
+
+  static uint32_t lastStateAt = 0;
+  if (phoneConnected && millis() - lastStateAt >= 500) {
+    lastStateAt = millis();
+    stateCharacteristic.setValue(stateAsJson());
+  }
+  if (restartAdvertising && settings.phone) {
+    restartAdvertising = false;
+    BLE.startAdvertising();
+  }
+}
+
 void changeSelectedSetting() {
   if (selectedSetting == 0) {
     settings.brightness = (settings.brightness + 1) % 3;
@@ -1113,8 +1531,11 @@ void changeSelectedSetting() {
     settings.autoSleep = (settings.autoSleep + 1) % 3;
   } else if (selectedSetting == 2) {
     settings.needs = !settings.needs;
-  } else {
+  } else if (selectedSetting == 3) {
     settings.moodLight = !settings.moodLight;
+  } else {
+    settings.phone = !settings.phone;
+    updatePhoneRadio();
   }
   saveSettings();
 }
@@ -1639,6 +2060,82 @@ void drawWalkingPet(uint32_t now) {
   }
 }
 
+void drawSkyIcon(int x, int y, int sky) {
+  if (sky == SKY_SUN) {
+    display.fillCircle(x + 4, y + 4, 2, SSD1306_WHITE);
+    display.drawPixel(x + 4, y, SSD1306_WHITE);
+    display.drawPixel(x + 4, y + 8, SSD1306_WHITE);
+    display.drawPixel(x, y + 4, SSD1306_WHITE);
+    display.drawPixel(x + 8, y + 4, SSD1306_WHITE);
+    display.drawPixel(x + 1, y + 1, SSD1306_WHITE);
+    display.drawPixel(x + 7, y + 1, SSD1306_WHITE);
+    display.drawPixel(x + 1, y + 7, SSD1306_WHITE);
+    display.drawPixel(x + 7, y + 7, SSD1306_WHITE);
+    return;
+  }
+  display.fillCircle(x + 3, y + 3, 2, SSD1306_WHITE);  // a cloud
+  display.fillCircle(x + 6, y + 3, 1, SSD1306_WHITE);
+  display.fillRect(x + 1, y + 3, 8, 3, SSD1306_WHITE);
+  if (sky != SKY_CLOUD) {
+    display.drawPixel(x + 2, y + 7, SSD1306_WHITE);
+    display.drawPixel(x + 5, y + (sky == SKY_RAIN ? 7 : 8), SSD1306_WHITE);
+    display.drawPixel(x + 8, y + 7, SSD1306_WHITE);
+  }
+}
+
+// Real rain or snow outside also falls on the home screen.
+void drawFallingWeather(uint32_t now) {
+  if (outsideSky != SKY_RAIN && outsideSky != SKY_SNOW) {
+    return;
+  }
+  for (int i = 0; i < 9; i++) {
+    const int startX = (i * 53) % SCREEN_WIDTH;
+    if (outsideSky == SKY_RAIN) {
+      const int y = (now / 9 + i * 37) % (SCREEN_HEIGHT + 12) - 6;
+      display.drawFastVLine(startX, y, 3, SSD1306_WHITE);
+    } else {
+      const int y = (now / 45 + i * 29) % (SCREEN_HEIGHT + 4);
+      display.drawPixel(startX + static_cast<int>(sinf(now / 500.0f + i) * 3.0f), y, SSD1306_WHITE);
+    }
+  }
+}
+
+void drawClockAndWeather() {
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+  if (clockIsSet()) {
+    const time_t localTime = time(nullptr) + clockOffset;
+    struct tm parts;
+    gmtime_r(&localTime, &parts);
+    char text[8];
+    snprintf(text, sizeof(text), "%02d:%02d", parts.tm_hour, parts.tm_min);
+    display.setCursor(isNapping() ? 49 : 97, 2);
+    display.print(text);
+  }
+  if (outsideSky != SKY_UNKNOWN && !isNapping()) {
+    char text[8];
+    snprintf(text, sizeof(text), "%d", static_cast<int>(outsideTemperature));
+    const int width = strlen(text) * 6;
+    display.setCursor(122 - width, 13);
+    display.print(text);
+    display.drawCircle(123, 14, 1, SSD1306_WHITE);  // the degree sign
+    drawSkyIcon(110 - width, 12, outsideSky);
+  }
+}
+
+void drawSpeechBubble() {
+  const int width = strlen(sayText) * 6 + 7;
+  const int x = constrain(lastDrawnPetX + 16 - width / 2, 0, max(0, SCREEN_WIDTH - width));
+  const int tailX = constrain(lastDrawnPetX + 16, x + 4, x + width - 8);
+  display.fillRoundRect(x, 0, width, 13, 4, SSD1306_BLACK);
+  display.drawRoundRect(x, 0, width, 13, 4, SSD1306_WHITE);
+  display.fillTriangle(tailX, 12, tailX + 4, 12, tailX, 17, SSD1306_WHITE);
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(x + 4, 3);
+  display.print(sayText);
+}
+
 void drawPet() {
   display.clearDisplay();
 
@@ -1661,6 +2158,7 @@ void drawPet() {
     drawWalkingPet(now);
   }
   if (!inScene) {
+    drawFallingWeather(now);
     drawBall(static_cast<int>(toyX), static_cast<int>(toyY));
   }
   if (inScene) {
@@ -1684,12 +2182,19 @@ void drawPet() {
     display.print("LEVEL ");
     display.print(level);
     display.print("!");
-  } else if (mood != nullptr && !isNapping() && now >= angryUntil) {
+    return;
+  }
+  if (now < sayUntil && !isNapping()) {
+    drawSpeechBubble();
+    return;
+  }
+  if (mood != nullptr && !isNapping() && now >= angryUntil) {
     display.setTextSize(1);
     display.setTextColor(SSD1306_WHITE);
     display.setCursor(2, 2);
     display.print(mood);
   }
+  drawClockAndWeather();
 }
 
 void drawMenuItem(int item) {
@@ -1837,11 +2342,12 @@ void drawSettings() {
     SLEEP_NAMES[settings.autoSleep],
     ON_OFF_NAMES[settings.needs],
     ON_OFF_NAMES[settings.moodLight],
+    ON_OFF_NAMES[settings.phone],
   };
   for (int row = 0; row < SETTING_COUNT; row++) {
-    const int y = 2 + row * 13;
+    const int y = 1 + row * 11;
     if (row == selectedSetting) {
-      display.fillRoundRect(0, y - 2, SCREEN_WIDTH, 12, 3, SSD1306_WHITE);
+      display.fillRoundRect(0, y - 1, SCREEN_WIDTH, 10, 3, SSD1306_WHITE);
       display.setTextColor(SSD1306_BLACK);
     } else {
       display.setTextColor(SSD1306_WHITE);
@@ -1852,7 +2358,7 @@ void drawSettings() {
     display.print(values[row]);
   }
   display.setTextColor(SSD1306_WHITE);
-  display.setCursor(6, 55);
+  display.setCursor(6, 56);
   display.print("HOLD 2: BACK");
 }
 
@@ -1906,6 +2412,12 @@ void setup() {
   lastActivityAt = millis();
   lastNeedsAt = millis();
   drawCurrentView();
+
+  loadNetSettings();
+  netLock = xSemaphoreCreateMutex();
+  phoneCommands = xQueueCreate(6, COMMAND_SIZE);
+  updatePhoneRadio();
+  xTaskCreate(netTask, "net", 10240, nullptr, 1, nullptr);
 }
 
 void loop() {
@@ -1918,6 +2430,7 @@ void loop() {
   updateDht();
   updatePetTimers();
   handleButtons();
+  updateRemote();
   updateNeeds();
   updateScreenSleep();
   updateRgbLed();

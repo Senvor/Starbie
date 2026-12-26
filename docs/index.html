@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starbie remote</title>
+<meta name="description" content="Feed, pet and shake Starbie, a star-shaped digital pet, from your phone or computer.">
+<meta property="og:title" content="Starbie remote">
+<meta property="og:description" content="A star-shaped PCB pet you can feed, pet and shake from your browser.">
+<meta property="og:image" content="https://starbie.senvor.dev/starbie.png">
+<meta name="theme-color" content="#101311">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 10'><path fill='%23ffc928' d='M5 0h1v2h1v2h4v1h-1v1H9v1H8v1h1v2H7V9H6V8H5v1H4v1H2V8h1V7H2V6H1V5H0V4h4V2h1z'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--board:#101311;--raised:#1a1e1b;--line:#3a413b;--silk:#f3f1e6;--dim:#aab0a6;--key:#ffc928;--key-side:#c98f00;--housing:#efe8d0;--led:#38e05a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--board);color:var(--silk);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:clamp(20px,4vw,44px) 20px 64px}
+h1,h2,.key,.stat b,.mood{font-family:"Pixelify Sans",system-ui,sans-serif}
+h1{font-size:clamp(2.6rem,8vw,4.4rem);line-height:1;margin:0;font-weight:700}
+h2{font-size:1.7rem;line-height:1.15;margin:0 0 8px;font-weight:700}
+p{margin:0 0 14px;max-width:62ch}
+a{color:var(--key);text-underline-offset:3px}
+header{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content:space-between;margin-bottom:26px}
+header p{margin:6px 0 0;color:var(--dim)}
+.connect{display:flex;flex-wrap:wrap;gap:10px}
+button,input{font:inherit}
+.plain{background:none;color:var(--silk);border:2px solid var(--line);border-radius:8px;padding:9px 16px;cursor:pointer;min-height:46px}
+.plain:hover{border-color:var(--silk)}
+.plain.main{background:var(--silk);color:var(--board);border-color:var(--silk);font-weight:700}
+:focus-visible{outline:3px solid var(--key);outline-offset:3px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.toy{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(20px,3vw,36px);align-items:start}
+.screen{background:#1b4b78;border-radius:10px;padding:clamp(20px,4vw,34px) clamp(12px,2vw,18px);position:relative}
+.screen i{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--board);border:3px solid #cdbb84}
+.screen i:nth-of-type(1){left:7px;top:7px}.screen i:nth-of-type(2){right:7px;top:7px}.screen i:nth-of-type(3){left:7px;bottom:7px}.screen i:nth-of-type(4){right:7px;bottom:7px}
+canvas{display:block;width:100%;image-rendering:pixelated;background:#000;border-radius:3px}
+.under{display:flex;align-items:center;gap:12px;margin:16px 0 22px;min-height:32px}
+.led{width:20px;height:20px;border-radius:50%;background:var(--led);box-shadow:0 0 22px 5px color-mix(in srgb,var(--led) 55%,transparent);flex:none;transition:background .4s,box-shadow .4s}
+.mood{font-size:1.35rem}
+#status{color:var(--dim);margin-left:auto;text-align:right}
+.stat{display:grid;grid-template-columns:5.2em 1fr 2.4em;gap:12px;align-items:center;margin-bottom:14px}
+.stat b{font-size:1.2rem;font-weight:500}
+.bar{height:16px;border:2px solid var(--silk);padding:2px}
+.bar span{display:block;height:100%;width:50%;background:var(--silk);transition:width .4s}
+.stat output{text-align:right;font-variant-numeric:tabular-nums}
+.level{color:var(--dim);margin:2px 0 22px}
+.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(8px,1.6vw,16px)}
+.key{border:0;cursor:pointer;background:var(--housing);border-radius:10px;padding:clamp(6px,1.1vw,10px);color:#2c2000;touch-action:manipulation}
+.key span{display:grid;place-items:center;height:clamp(58px,9vw,84px);background:var(--key);border-radius:7px;font-size:clamp(1rem,2.4vw,1.45rem);font-weight:700;box-shadow:0 6px 0 var(--key-side);transform:translateY(-3px);transition:transform .07s,box-shadow .07s}
+.key:active span,.key.down span{transform:translateY(3px);box-shadow:0 0 0 var(--key-side)}
+form{margin:0}
+label{display:block;font-weight:700;margin-bottom:5px}
+input{width:100%;background:var(--raised);border:2px solid var(--line);border-radius:8px;color:var(--silk);padding:10px 12px;min-height:46px}
+input::placeholder{color:#8a9188}
+.say{display:flex;gap:10px;align-items:end;margin-top:24px}
+.say div{flex:1;min-width:0}
+section{margin-top:clamp(44px,7vw,76px)}
+.wifi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,4vw,48px)}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
+#wifiStatus{color:var(--key);min-height:1.5em;margin:0}
+.about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.about img{width:100%;height:auto;display:block}
+@media(max-width:760px){.toy,.wifi,.about{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:repeat(6,1fr)}.key{grid-column:span 2}.key:nth-child(n+4){grid-column:span 3}#status{font-size:.95rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Starbie</h1><p>A star-shaped pet that lives on a circuit board. This is its remote.</p></div>
+  <div class="connect">
+    <button class="plain main" id="bluetooth">Connect by Bluetooth</button>
+    <button class="plain" id="usb">Connect by USB</button>
+    <button class="plain" id="disconnect" hidden>Disconnect</button>
+  </div>
+</header>
+
+<div class="toy">
+  <div>
+    <div class="screen"><i></i><i></i><i></i><i></i><canvas id="screen" width="128" height="64" role="img" aria-label="Starbie walking around on its screen"></canvas></div>
+    <div class="under"><div class="led"></div><div class="mood" id="mood" aria-live="polite">happy</div><div id="status" role="status">Practice pet, nothing connected</div></div>
+  </div>
+  <div>
+    <div class="stat"><b>Joy</b><div class="bar"><span id="joyBar"></span></div><output id="joy"></output></div>
+    <div class="stat"><b>Energy</b><div class="bar"><span id="energyBar"></span></div><output id="energy"></output></div>
+    <div class="stat"><b>Full</b><div class="bar"><span id="fullBar"></span></div><output id="full"></output></div>
+    <p class="level" id="level"></p>
+  </div>
+</div>
+
+<div class="keys">
+  <button class="key" data-do="feed"><span>Feed</span></button>
+  <button class="key" data-do="play"><span>Play</span></button>
+  <button class="key" data-do="pet"><span>Pet</span></button>
+  <button class="key" data-do="nap"><span>Nap</span></button>
+  <button class="key" data-do="shake"><span>Shake</span></button>
+</div>
+
+<form class="say" id="say"><div><label for="words">Make it say something</label><input id="words" maxlength="20" placeholder="hello frens" autocomplete="off"></div><button class="plain">Say it</button></form>
+
+<section class="wifi">
+  <div><h2>Clock and weather</h2>
+  <p>Give Starbie your Wi-Fi and it shows the time and the weather outside. When it rains outside, it rains on its screen too.</p>
+  <p>This only works over USB, from Chrome or Edge on a computer. Your password goes down the cable and is saved on the board. This page never stores it or sends it anywhere else.</p></div>
+  <form id="wifi"><fieldset id="wifiFields" disabled>
+    <div><label for="ssid">Wi-Fi name (2.4 GHz)</label><input id="ssid" maxlength="32" required autocomplete="off"></div>
+    <div><label for="pass">Wi-Fi password</label><input id="pass" type="password" maxlength="63" autocomplete="off"></div>
+    <div><label for="city">City for the weather</label><input id="city" maxlength="40" placeholder="New Delhi" autocomplete="off"></div>
+    <div><button class="plain main">Save on Starbie</button></div>
+  </fieldset><p id="wifiStatus" role="status">Connect by USB to set this up.</p></form>
+</section>
+
+<section class="about">
+  <img src="starbie.png" width="1100" height="894" alt="The real Starbie: a black star-shaped circuit board with a small screen, two yellow switches and a green light">
+  <div><h2>The real one</h2>
+  <p>Starbie runs on a XIAO ESP32-C3. It feels when you tilt or shake it, plays a star-catching game, and gets angry if you bonk it too much.</p>
+  <p>The board, the code and the build journal are all on <a href="https://github.com/Senvor/Starbie">GitHub</a>. Made by <a href="https://senvor.dev">Senvor</a>.</p>
+  <p>Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>.</p></div>
+</section>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SERVICE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00001';
+const COMMAND = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00002';
+const STATE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------- The pet on the page ----------
+const ctx = $('screen').getContext('2d');
+const HEX = '000000000000038003c007c007e007c00e703ff81c387ffc18187e7c181ffe7c187fbff81df01ff00fc01ff007001ff00e000ee01c00003818000018180000183000000c3000000c3000000c3000000c3000000c18000018180000181c0000380e000070070000e003c003c001f00f80007ffe00000ff0000000000000000000';
+const sprite = document.createElement('canvas'); sprite.width = sprite.height = 32;
+{ const c = sprite.getContext('2d'); c.fillStyle = '#fff';
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const byte = parseInt(HEX.substr((y * 4 + (x >> 3)) * 2, 2), 16);
+    if (byte >> (7 - x % 8) & 1) c.fillRect(x, y, 1, 1);
+  } }
+const px = (x, y, w = 1, h = 1, c = '#fff') => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+const disc = (x, y, r, c = '#fff') => { x = Math.round(x); y = Math.round(y);
+  for (let j = -r; j <= r; j++) { const w = Math.floor(Math.sqrt(r * r + r * .8 - j * j)); px(x - w, y + j, w * 2 + 1, 1, c); } };
+const heart = (x, y) => { px(x - 2, y, 2, 2); px(x + 1, y, 2, 2); px(x - 3, y + 2, 7, 2); px(x - 2, y + 4, 5); px(x - 1, y + 5, 3); px(x, y + 6); };
+
+let pet = {joy: 70, energy: 75, full: 65, level: 1, xp: 0, xpMax: 25, best: 0, mood: 'happy', light: 1, net: 0, sky: 0, temp: 0, city: ''};
+let link = null, act = '', actAt = 0, x = 48, dir = 1, last = 0, bubble = '', bubbleEnd = 0;
+let fly = {x: 64, y: 40, vx: 0, vy: 0, a: 0, s: 0};
+const LENGTH = {feed: 4100, play: 4700, pet: 3200, nap: 9000, shake: 2600, dizzy: 1600};
+
+function face(bx, by, kind, t) {
+  const cx = bx + 15 + dir * 2, cy = by + 18, blink = t % 3400 < 140;
+  for (const e of [cx - 5, cx + 5]) {
+    if (kind === 'happy') { px(e, cy - 1); px(e - 1, cy); px(e + 1, cy); px(e - 2, cy + 1); px(e + 2, cy + 1); }
+    else if (kind === 'sleep') { px(e - 2, cy); px(e - 1, cy + 1, 3); px(e + 2, cy); }
+    else if (kind === 'dizzy') { for (let i = -2; i < 3; i++) { px(e + i, cy + i); px(e + i, cy - i); } }
+    else if (blink) px(e - 1, cy + 1, 3);
+    else { px(e - 1, cy - 2, 3, 5); px(e + 1, cy - 1, 1, 1, '#000'); }
+  }
+  if (kind === 'angry') { for (let i = 0; i < 6; i++) { px(cx - 8 + i, cy - 6 + i / 2, 1, 2); px(cx + 8 - i, cy - 6 + i / 2, 1, 2); } }
+  if (kind === 'open') disc(cx + dir, cy + 5, 2);
+  else if (kind === 'chew') px(cx - 2, cy + 4, 5);
+  else if (kind === 'sleep') px(cx, cy + 4, 2);
+  else if (kind === 'sad' || kind === 'angry') { px(cx - 1, cy + 5); px(cx, cy + 4); px(cx + 1, cy + 5); }
+  else { px(cx - 2, cy + 3); px(cx - 1, cy + 4); px(cx, cy + 3); px(cx + 1, cy + 4); px(cx + 2, cy + 3); }
+}
+function body(bx, by, kind, t, walking) {
+  bx = Math.round(bx); by = Math.round(by);
+  ctx.drawImage(sprite, bx, by); face(bx, by, kind, t);
+  const step = Math.floor(t / 160) % 2;
+  px(bx + 8, by + 28 - (walking && step ? 1 : 0), 6, 4); px(bx + 18, by + 28 - (walking && !step ? 1 : 0), 6, 4);
+}
+const hop = (p, h) => p <= 0 || p >= 1 ? 0 : Math.sin(p * Math.PI) * h;
+const sideHearts = (age, bx) => { if (bx > 9) heart(bx - 5, 46 - age % 900 / 50); if (bx < 87) heart(bx + 36, 46 - (age + 450) % 900 / 50); };
+
+function start(name) {
+  act = name; actAt = performance.now();
+  if (name === 'feed' || name === 'play') dir = x > 48 ? -1 : 1;
+  if (name === 'shake') fly = {x: x + 16, y: 47, vx: Math.random() < .5 ? 380 : -380, vy: -400, a: 0, s: 6};
+}
+function draw(t) {
+  const dt = Math.min(50, t - last) / 1000; last = t;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 128, 64);
+  let age = t - actAt;
+  if (act && age > LENGTH[act]) { if (act === 'feed') x = clamp(x + dir * 9, 0, 96); if (act === 'shake') { x = clamp(fly.x - 16, 0, 96); start('dizzy'); } else act = ''; age = t - actAt; }
+  if (act === 'feed') {
+    const cookie = x + 16 + dir * 24, bite = Math.floor((age - 700) / 600), into = (age - 700) % 600;
+    const eaten = age < 700 ? 0 : clamp(bite + (into > 200 ? 1 : 0), 0, 4);
+    if (eaten < 4) {
+      const y = age < 450 ? -8 + (age / 450) ** 2 * 64 : 56 - hop((age - 450) / 250, 6);
+      disc(cookie, y, 7); for (const [a, b] of [[-3, -4], [2, -2], [-2, 2], [3, 3]]) px(cookie + a, y + b, 2, 2, '#000');
+      const cut = Math.floor(15 * eaten / 4); if (cut) px(dir > 0 ? cookie - 7 : cookie + 8 - cut, y - 8, cut, 17, '#000');
+    }
+    if (age < 700) body(x, 32, 'open', t);
+    else if (bite < 4) body(x + dir * (bite * 3 + hop(into / 300, 4)), 32, into < 200 || Math.floor(into / 100) % 2 ? 'open' : 'chew', t);
+    else { body(x + dir * 9, 32 - hop((age - 3100) % 500 / 500, 12), 'happy', t); sideHearts(age - 3100, x + dir * 9); }
+  } else if (act === 'play') {
+    const chase = Math.min(age, 3200), tri = v => (v %= 192) <= 96 ? v : 192 - v;
+    if (!draw.from) draw.from = dir > 0 ? x : 192 - x;
+    const d = draw.from + chase * .1, wall = 96 - d % 96, leap = wall < 46 ? Math.sin(clamp((46 - wall) / 60, 0, 1) * Math.PI) : 0;
+    const nx = tri(d), ball = 5 + tri(d + 35) * 118 / 96, by = 59 - Math.abs(Math.sin(chase / 150)) * 14 * (1 - leap); dir = d % 192 < 96 ? 1 : -1;
+    const drawBall = (a, b) => { disc(a, b, 4); px(a - 3, b + 1, 7, 1, '#000'); };
+    if (age < 3200) { drawBall(ball, by); body(nx, 32 - leap * 22, leap ? 'happy' : 'normal', t, !leap); }
+    else { const h = age - 3200, p = clamp(h / 300, 0, 1); body(nx, 32, 'happy', t);
+      drawBall(ball + (nx + 15 - ball) * p, h < 300 ? by + (28 - by) * p - hop(p, 14) : 28 - hop((h - 300) % 400 / 400, 18)); }
+    x = age > 4600 ? nx : x;
+  } else if (act === 'pet') {
+    const away = age < 400 ? 1 - age / 400 : age > 2800 ? (age - 2800) / 400 : 0, s = away ? 0 : Math.sin((age - 400) / 160);
+    body(clamp(x + s * 1.6, 0, 96), away ? 32 : 33, age < 300 ? 'normal' : 'happy', t); if (age > 400) sideHearts(age, x);
+    const hx = x + 15 + s * 6, hy = 35 - away * 42;
+    px(hx - 6, hy - 52, 13, 44, '#000'); px(hx - 12, hy - 9, 22, 11, '#000'); px(hx - 4, hy - 52, 9, 40); px(hx - 7, hy - 10, 15, 9); px(hx - 11, hy - 6, 5, 4);
+    for (let i = 0; i < 3; i++) px(hx - 3 + i * 4, hy - 4, 1, 4, '#000');
+  } else if (act === 'nap' || (link && pet.mood === 'asleep')) {
+    body(x, 32, 'sleep', t); px(x - 2, 55 + (Math.sin(t / 700) > 0 ? 0 : 1), 36, 12);
+    for (let i = 0; i < 6; i++) px(x + 2 + i * 5, 58 + i % 2 * 2, 2, 2, '#000');
+    const m = x > 48 ? 14 : 113; disc(m, 12, 7); disc(m + (x > 48 ? 4 : -4), 10, 6, '#000');
+    const up = Math.floor(t / 300) % 15; for (const [a, b] of [[23, 30 - up], [29, 24 - up / 2]]) { px(x + a, b, 4); px(x + a + 2, b + 1); px(x + a + 1, b + 2); px(x + a, b + 3, 4); }
+  } else if (act === 'shake') {
+    fly.vy += 640 * dt; fly.x += fly.vx * dt; fly.y += fly.vy * dt; fly.a += fly.s * dt;
+    if (fly.x < 14 || fly.x > 113) { fly.vx *= -.86; fly.s = fly.vy / 14; } if (fly.y < 14 || fly.y > 49) { fly.vy *= -.86; fly.s = fly.vx / 14; }
+    fly.x = clamp(fly.x, 14, 113); fly.y = clamp(fly.y, 14, 49);
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(fly.x), Math.round(fly.y)); ctx.rotate(fly.a); body(-16, -16, 'dizzy', t, true); ctx.restore();
+  } else {
+    const angry = link && pet.mood === 'angry', dizzy = act === 'dizzy', pause = !angry && t % 9000 > 7000;
+    if (!pause && !dizzy) { x += dir * dt * (angry ? 40 : 14); if (x < 0 || x > 96) { dir = -dir; x = clamp(x, 0, 96); } }
+    const low = Math.min(pet.joy, pet.energy, pet.full) <= 25;
+    body(dizzy ? x + Math.sin(t / 130) * 2 : x, 32, dizzy ? 'dizzy' : angry ? 'angry' : low ? 'sad' : 'normal', t, !pause && !dizzy);
+  }
+  if (act !== 'play') draw.from = 0;
+  if (t < bubbleEnd && bubble) {
+    ctx.font = '8px monospace'; const w = Math.min(126, Math.ceil(ctx.measureText(bubble).width) + 8), bx = Math.round(clamp(x + 16 - w / 2, 0, 128 - w));
+    px(bx, 0, w, 13); px(bx + 1, 1, w - 2, 11, '#000'); px(clamp(x + 16, bx + 3, bx + w - 6), 12, 3, 3); ctx.fillStyle = '#fff'; ctx.fillText(bubble, bx + 4, 9);
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// ---------- Stats and light ----------
+const NET = ['Not set up yet.', 'Starbie is connecting. This takes up to a minute.', '', "Starbie couldn't join that Wi-Fi. Check the name and password, and that it's a 2.4 GHz network.", "The time works, but that city wasn't found. Try a bigger one nearby.", "Starbie joined the Wi-Fi but couldn't reach the internet. It tries again every 2 minutes."];
+const SKY = ['', 'sunny', 'cloudy', 'rainy', 'snowy'];
+function show() {
+  for (const k of ['joy', 'energy', 'full']) { $(k).textContent = pet[k]; $(k + 'Bar').style.width = pet[k] + '%'; }
+  $('level').textContent = `Level ${pet.level}, ${pet.xp} of ${pet.xpMax} XP. Best star catch: ${pet.best}.`;
+  let mood = pet.mood; if (!link) mood = act === 'nap' ? 'asleep' : pet.full <= 25 ? 'hungry' : pet.energy <= 25 ? 'sleepy' : pet.joy <= 25 ? 'bored' : 'happy';
+  $('mood').textContent = mood;
+  const colour = {happy: '#38e05a', hungry: '#ffc928', sleepy: '#4a7dff', bored: '#ff4b3e', angry: '#ff2a1c', asleep: '#7a4bd8', busy: '#ff8a3c', flying: '#ff5fc4', dizzy: '#38e05a'}[mood] || '#38e05a';
+  document.documentElement.style.setProperty('--led', link && !pet.light ? '#3a413b' : colour);
+  if (link && link.kind === 'usb') $('wifiStatus').textContent = pet.net === 2 ? (pet.sky ? `Working. ${pet.city}: ${pet.temp}°C and ${SKY[pet.sky]}.` : 'Working. Add a city to see the weather too.') : NET[pet.net] || '';
+}
+show(); setInterval(show, 500);
+
+// ---------- Talking to the board ----------
+function gotState(text) { try { const s = JSON.parse(text); if (typeof s.joy === 'number') { pet = {...pet, ...s}; if (link) link.seen = Date.now(); show(); } } catch (e) { /* half a message: the next one is complete */ } }
+function linked(newLink) {
+  link = newLink; link.seen = 0; $('bluetooth').hidden = $('usb').hidden = true; $('disconnect').hidden = false;
+  $('status').textContent = link.kind === 'usb' ? 'Connected by USB' : 'Connected by Bluetooth';
+  $('wifiFields').disabled = link.kind !== 'usb'; if (link.kind !== 'usb') $('wifiStatus').textContent = 'Connect by USB to set this up.';
+  const mine = link; link.timer = setInterval(() => mine.poll().catch(() => {}), 1000);
+  setTimeout(() => { if (link === mine && !mine.seen) $('status').textContent = 'Connected, but Starbie is not answering. Does it have the newest code?'; }, 6000);
+}
+function unlinked(message) {
+  if (!link) return; clearInterval(link.timer); link = null; $('bluetooth').hidden = $('usb').hidden = false; $('disconnect').hidden = true;
+  $('wifiFields').disabled = true; $('wifiStatus').textContent = 'Connect by USB to set this up.'; $('status').textContent = message;
+}
+const encode = text => new TextEncoder().encode(text);
+
+$('bluetooth').onclick = async () => {
+  if (!navigator.bluetooth) { $('status').textContent = "This browser can't use Bluetooth. Try Chrome on Android, or Chrome or Edge on a computer."; return; }
+  try {
+    const device = await navigator.bluetooth.requestDevice({filters: [{services: [SERVICE]}]});
+    $('status').textContent = 'Connecting…';
+    device.addEventListener('gattserverdisconnected', () => unlinked('Starbie went out of range or was switched off'));
+    const service = await (await device.gatt.connect()).getPrimaryService(SERVICE);
+    const command = await service.getCharacteristic(COMMAND), state = await service.getCharacteristic(STATE);
+    let queue = Promise.resolve();  // Bluetooth can only do one thing at a time.
+    const inTurn = job => { const result = queue.then(job); queue = result.catch(() => {}); return result; };
+    linked({kind: 'bluetooth',
+      send: text => inTurn(() => command.writeValueWithResponse(encode(text))),
+      poll: () => inTurn(async () => gotState(new TextDecoder().decode(await state.readValue()))),
+      close: async () => device.gatt.disconnect()});
+  } catch (e) { $('status').textContent = e.name === 'NotFoundError' ? 'No Starbie chosen' : "Couldn't connect. Move closer and try again."; }
+};
+
+$('usb').onclick = async () => {
+  if (!navigator.serial) { $('status').textContent = "This browser can't use USB. Try Chrome or Edge on a computer."; return; }
+  try {
+    const port = await navigator.serial.requestPort({filters: [{usbVendorId: 0x303a}]});
+    await port.open({baudRate: 115200});
+    const reader = port.readable.getReader(), writer = port.writable.getWriter(); let open = true;
+    const send = text => writer.write(encode(text + '\n'));
+    linked({kind: 'usb', send, poll: () => send('state'), close: async () => { open = false; await reader.cancel(); }});
+    const decoder = new TextDecoder(); let rest = '', message = 'The USB cable was unplugged';
+    try {
+      for (;;) { const {value, done} = await reader.read(); if (done) break;
+        rest += decoder.decode(value, {stream: true}); const lines = rest.split('\n'); rest = lines.pop().slice(-1000);
+        for (const line of lines) if (line[0] === '@') gotState(line.slice(1)); }
+    } catch (e) { /* unplugged */ }
+    if (!open) message = 'Disconnected';
+    unlinked(message); reader.releaseLock(); writer.releaseLock(); await port.close().catch(() => {});
+  } catch (e) { $('status').textContent = e.name === 'NotFoundError' ? 'No Starbie chosen' : 'That port is busy. Close the Arduino Serial Monitor and try again.'; }
+};
+$('disconnect').onclick = async () => { const old = link; if (!old) return; unlinked('Disconnected'); await old.close().catch(() => {}); };
+
+const EFFECT = {feed: [3, 2, 18], play: [12, -9, -5], pet: [7, 0, 0], nap: [1, 18, -4], shake: [5, -2, -1]};
+async function send(text) { try { await link.send(text); } catch (e) { $('status').textContent = "That didn't reach Starbie. Try again."; } }
+function doAction(name) {
+  if (act && act !== 'dizzy' && act !== 'nap') return;
+  if (link) { if (pet.mood === 'busy' || pet.mood === 'flying') return; send(name); }
+  else { const [a, b, c] = EFFECT[name]; pet.joy = clamp(pet.joy + a, 0, 100); pet.energy = clamp(pet.energy + b, 0, 100); pet.full = clamp(pet.full + c, 0, 100); }
+  start(name); show();
+}
+for (const key of document.querySelectorAll('.key')) key.onclick = () => doAction(key.dataset.do);
+$('say').onsubmit = e => { e.preventDefault(); const words = $('words').value.trim(); if (!words) return; bubble = words; bubbleEnd = performance.now() + 8000; if (link) send('say ' + words); $('words').value = ''; };
+$('wifi').onsubmit = async e => { e.preventDefault(); if (!link || link.kind !== 'usb') return;
+  const clean = v => v.replace(/[\t\r\n]/g, ''); await send(['wifi', clean($('ssid').value), clean($('pass').value), clean($('city').value.trim())].join('\t'));
+  $('pass').value = ''; pet.net = 1; show(); };
+</script>
+</body>
+</html>

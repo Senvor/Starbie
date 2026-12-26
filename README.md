@@ -113,6 +113,17 @@ Every menu action gives 2 XP and every star you catch gives 1 XP. Each level tak
 | SLEEP | OFF, 1 MIN, 5 MIN | Turns the screen off when nothing happens |
 | NEEDS | OFF, ON | When ON, every stat drops by 1 every 5 minutes, so Starbie needs looking after |
 | LIGHT | OFF, ON | The mood LED |
+| PHONE | OFF, ON | Bluetooth, for the phone remote |
+
+### Phone remote, clock and weather
+
+[starbie.senvor.dev](https://starbie.senvor.dev) is a remote for Starbie. The page is in the `docs` folder and needs no server or account.
+
+- **On an Android phone**, open it in Chrome and connect by Bluetooth. You can feed, pet, play, shake and make Starbie say something.
+- **On a computer**, open it in Chrome or Edge and connect by USB. Close the Arduino Serial Monitor first, since only one program can use the port.
+- **Clock and weather:** connect by USB, then enter your Wi-Fi name, password and city. The password is saved on the board only. It is never in this repo, and the firmware refuses to take it over Bluetooth. The home screen then shows the time and the weather, and when it rains or snows outside, it does on the screen too.
+
+Bluetooth has no pairing code, so anyone nearby could feed your pet. Turn PHONE off if you don't want that. Weather data comes from [Open-Meteo](https://open-meteo.com/). The XIAO needs its small clip-on antenna for all of this.
 
 ### Tilt menu
 
@@ -162,6 +173,7 @@ The firmware is one file, `Starbie.ino`.
 
 1. Open `Starbie.ino` in the [Arduino IDE](https://www.arduino.cc/en/software) with ESP32 board support installed, and pick the **Seeed XIAO ESP32-C3** board.
    Also set **Tools > USB CDC On Boot** to **Enabled**, since the green and blue LED pins (D6, D7) are also the serial pins.
+   Then set **Tools > Partition Scheme** to **No OTA (2MB APP/2MB SPIFFS)**, because the code with Wi-Fi and Bluetooth is too big for the default one. You need version 4 or newer of the ESP32 boards package.
 2. Install these libraries from **Sketch > Include Library > Manage Libraries** (click **Install All** when it asks about dependencies):
    - Adafruit GFX Library
    - Adafruit SSD1306
