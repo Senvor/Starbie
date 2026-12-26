@@ -8,7 +8,7 @@ A star-shaped PCB pet you tilt, shake and feed, with an OLED face, a mood LED an
 
 ![Hackatime](https://hackatime.hackclub.com/api/v1/badge/U0B4TE3MN1G/Senvor/Starbie)
 
-**[Website](https://senvor.dev/projects/starbie/)**
+**[Remote](https://starbie.senvor.dev/)** · **[Install](https://starbie.senvor.dev/install/)** · **[About](https://senvor.dev/projects/starbie/)**
 
 <img src="assets/render.png" alt="Starbie 3D render with all parts mounted" width="800" />
 
@@ -92,7 +92,7 @@ Starbie has two buttons. Each one does something different when you tap it and w
 | Star Catch | Play again (after game over) | - | Back to the pet | - |
 | Settings | Change the value | - | Next setting | Back to the pet |
 
-- **Both buttons together** turn the screen off. Press any button or pick Starbie up to wake it.
+- **Both buttons together** turn the screen off. You then have 3 seconds to put it down. After that, press any button or pick Starbie up to wake it.
 - **Shake** Starbie on the pet screen to play with it.
 
 Both buttons are debounced in software (30 ms), and a hold is 0.7 seconds.
@@ -223,6 +223,8 @@ Also in [BOM.csv](BOM.csv). Grouped by supplier. Subtotals exclude shipping. Sta
 ```
 Starbie/
 ├── Starbie.ino       # the whole firmware, one file
+├── docs/             # the website: phone remote and installer
+├── tools/            # source of the browser installer
 ├── pcb/              # KiCad project, schematic and PCB
 ├── output files/     # fabrication outputs (Starbie.zip)
 ├── assets/           # README images

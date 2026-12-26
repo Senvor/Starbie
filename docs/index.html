@@ -414,7 +414,7 @@ $('say').onsubmit = e => { e.preventDefault(); if (link && link.kind === 'online
 $('online').onchange = e => { pet.online = e.target.checked ? 1 : 0; pet.live = 0; send('online ' + pet.online); show(); };
 $('copy').onclick = async () => { $('shareLink').select(); await navigator.clipboard.writeText($('shareLink').value); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); };
 $('wifi').onsubmit = async e => { e.preventDefault(); if (!link || link.kind !== 'usb') return;
-  const clean = v => v.replace(/[\t\r\n]/g, ''); await send(['wifi', clean($('ssid').value), clean($('pass').value), clean($('city').value.trim())].join('\t'));
+  const clean = v => v.replace(/[\t\r\n]/g, ''); await send(['wifi', clean($('ssid').value), clean($('pass').value), clean($('city').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))].join('\t'));
   $('pass').value = ''; pet.net = 1; show(); };
 </script>
 </body>

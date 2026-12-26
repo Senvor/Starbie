@@ -155,8 +155,9 @@ const uint16_t PET_HOP_MS = 450;
 const int PET_HOP_HEIGHT = 12;
 
 // --- Shake physics --------------------------------------------------------
-// Tilting or shaking the board throws Starbie and its toy ball around. The pull on it comes from the real
-// motion sensor, so it falls towards whichever side you hold downwards.
+// Tilting or shaking the board throws Starbie and its toy ball around. The pull
+// on them comes from the real motion sensor, so they fall towards whichever side
+// you hold downwards.
 const float PHYSICS_STRENGTH = 55.0f;     // Bigger makes every shake wilder.
 const float PHYSICS_FLOOR_PULL = 3.0f;    // Lets it land when the board is flat.
 const float PHYSICS_BOUNCE = 0.72f;       // 0 is a sandbag, 1 is a rubber ball.
@@ -243,6 +244,7 @@ const uint8_t MPU_MAX_FAILED_READS = 5;
 const float MPU_COUNTS_PER_G = 4096.0f;  // At the plus or minus 8 g range.
 const uint16_t DHT_READ_INTERVAL_MS = 2200;
 const uint16_t SHAKE_COOLDOWN_MS = 650;
+const uint16_t SETTLE_MS = 3000;  // After the screen goes off, moving doesn't wake it yet.
 const float STANDARD_GRAVITY = 9.80665f;
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
@@ -383,6 +385,7 @@ int bestScore = 0;
 uint32_t levelUpEndsAt = 0;
 uint32_t lastNeedsAt = 0;
 bool screenAsleep = false;
+uint32_t fellAsleepAt = 0;
 bool putToSleepByHand = false;  // Then online visitors may not wake it.
 uint32_t lastActivityAt = 0;
 float restingX = 0.0f;
@@ -431,6 +434,7 @@ void loadPet() {
   pet.joy = preferences.getInt("joy", STARTING_JOY);
   pet.energy = preferences.getInt("energy", STARTING_ENERGY);
   pet.fullness = preferences.getInt("full", STARTING_FULLNESS);
+  changePet(0, 0, 0);  // Puts a damaged save back between 0 and 100.
   xp = max(0, static_cast<int>(preferences.getInt("xp", 0)));
   bestScore = preferences.getInt("best", 0);
   // constrain() keeps a damaged save from ever pointing outside the lists.
@@ -615,6 +619,11 @@ void findMpu() {
     mpuFailedReads = 0;
     return;
   }
+  // Act as if the board lies flat, so a sensor that comes loose in the middle of
+  // a shake can't leave Starbie flying around forever.
+  accelerationX = 0.0f;
+  accelerationY = 0.0f;
+  accelerationZ = STANDARD_GRAVITY;
   Serial.println("No motion sensor on 0x68 or 0x69. Check VCC, GND, SDA and SCL.");
 }
 
@@ -732,8 +741,6 @@ bool updateWalk(uint32_t now) {
   return true;
 }
 
-// While the menu is open, the MPU6050 acts like a tiny air mouse. The position
-// at the instant Button 1 opens the menu becomes the center for that menu use.
 // Turns the raw sensor reading into "right" (+x) and "down" (+y) on the screen.
 void readTilt(float &xTilt, float &yTilt) {
   xTilt = accelerationX - menuCenterAccelerationX;
@@ -747,6 +754,8 @@ void readTilt(float &xTilt, float &yTilt) {
   yTilt = constrain(yTilt * MENU_Y_DIRECTION, -MENU_TILT_LIMIT, MENU_TILT_LIMIT);
 }
 
+// While the menu is open, the MPU6050 acts like a tiny air mouse. The position
+// at the instant Button 1 opens the menu becomes the center for that menu use.
 void updateMenuBall() {
   float xTilt;
   float yTilt;
@@ -1109,7 +1118,9 @@ void updateGame() {
 }
 
 void sleepScreen(bool byHand) {
+  stopTumble();  // Otherwise it would count as flying for as long as it sleeps.
   screenAsleep = true;
+  fellAsleepAt = millis();
   putToSleepByHand = byHand;
   currentView = PET_VIEW;
   restingX = accelerationX;
@@ -1126,8 +1137,14 @@ void wakeScreen() {
 
 void updateScreenSleep() {
   if (screenAsleep) {
+    if (millis() - fellAsleepAt < SETTLE_MS || !mpuFound) {
+      restingX = accelerationX;  // Time to put it down without waking it.
+      restingY = accelerationY;
+      restingZ = accelerationZ;
+      return;
+    }
     // Picking Starbie up wakes it, just like pressing a button does.
-    if (mpuFound && fabsf(accelerationX - restingX) + fabsf(accelerationY - restingY) +
+    if (fabsf(accelerationX - restingX) + fabsf(accelerationY - restingY) +
                     fabsf(accelerationZ - restingZ) > 4.0f) {
       wakeScreen();
     }
@@ -1220,6 +1237,7 @@ bool downloadFrom(const String &url, String &answer) {
   HTTPClient http;
   http.setConnectTimeout(8000);
   http.setTimeout(8000);
+  http.useBuiltinCACertBundle();  // Checks that an https server is the real one.
   if (!http.begin(url)) {
     return false;
   }
@@ -2342,13 +2360,13 @@ void drawPet() {
     display.setTextSize(2);
     display.setTextColor(SSD1306_WHITE);
     const int level = petLevel();
-    display.setCursor(level < 10 ? 16 : 10, 2);
+    display.setCursor(level < 10 ? 16 : level < 100 ? 10 : 4, 2);
     display.print("LEVEL ");
     display.print(level);
     display.print("!");
     return;
   }
-  if (now < sayUntil && !isNapping()) {
+  if (now < sayUntil) {
     drawSpeechBubble();
     return;
   }
@@ -2546,6 +2564,7 @@ void drawCurrentView() {
 
 void setup() {
   Serial.begin(115200);
+  Serial.setTxTimeoutMs(5);  // Never let a computer that isn't listening hold Starbie up.
   pinMode(LED_RED_PIN, OUTPUT);
   pinMode(LED_GREEN_PIN, OUTPUT);
   pinMode(LED_BLUE_PIN, OUTPUT);
@@ -2564,6 +2583,7 @@ void setup() {
   }
 
   display.setRotation(SCREEN_ROTATION);
+  display.setTextWrap(false);  // Text at the edge is cut off, not moved to the other side.
   applyBrightness();
 
   findMpu();
@@ -2587,9 +2607,25 @@ void setup() {
   xTaskCreate(netTask, "net", 10240, nullptr, 1, nullptr);
 }
 
+// millis() starts again from 0 after 49 days. Forget every "until" time then, or
+// they would all lie far in the future.
+void forgetTimers() {
+  const uint32_t now = millis();
+  petHopStartedAt = nappingUntil = sceneStartedAt = landingStartedAt = 0;
+  dizzyUntil = angryUntil = levelUpEndsAt = sayUntil = toyFreeUntil = 0;
+  pauseStartsAt = now + 6000;
+  pauseEndsAt = now + 8000;
+  for (Spark &spark : sparks) {
+    spark.endsAt = 0;
+  }
+}
+
 void loop() {
   static uint32_t lastFrameAt = 0;
   const uint32_t frameStart = millis();
+  if (frameStart < lastFrameAt) {
+    forgetTimers();
+  }
   frameMs = constrain(static_cast<float>(frameStart - lastFrameAt), 1.0f, 80.0f);
   lastFrameAt = frameStart;
 
