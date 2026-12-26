@@ -138,15 +138,20 @@ const char *const BLE_SERVICE_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00001";
 const char *const BLE_COMMAND_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00002";
 const char *const BLE_STATE_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003";
 const char *const BLE_SCREEN_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00004";
+// Wi-Fi and online play can only be changed here. The first time, the phone has to
+// type the 6-digit code from Starbie's screen, and then everything is encrypted.
+const char *const BLE_SECURE_ID = "5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00005";
+const uint32_t PAIRING_CODE_MS = 60000;
 const uint16_t BLE_SCREEN_MS = 100;  // How often a phone gets a new picture.
 const uint32_t WEATHER_INTERVAL_MS = 20UL * 60UL * 1000UL;
 const uint32_t WEATHER_RETRY_MS = 2UL * 60UL * 1000UL;
 const uint32_t SAY_MS = 8000;
 
 // When ONLINE is on, anyone who opens the web page can feed, pet and shake this
-// Starbie. Visitors can only use the words in ONLINE_COMMANDS. They can't write
-// text, change settings, or see your city or Wi-Fi. Messages go through a free
-// public server, so never add anything private to publicStateAsJson().
+// Starbie, and write up to 20 letters on its screen. isFriendly() stops the worst
+// words, links and phone numbers, but no filter catches everything. Visitors can't
+// change settings, or see your city or Wi-Fi. Messages go through a free public
+// server, so never add anything private to publicStateAsJson().
 const char *const ONLINE_SERVER = "mqtts://broker.hivemq.com:8883";
 const uint32_t ONLINE_COOLDOWN_MS = 4000;  // Everybody shares this one wait.
 const uint32_t ONLINE_STATE_MS = 15000;
@@ -303,6 +308,11 @@ struct Settings {
   uint8_t online;
 };
 
+struct OnlineCommand {
+  uint8_t number;  // Which one of ONLINE_COMMANDS, or ONLINE_COMMAND_COUNT for own text.
+  char text[21];
+};
+
 struct NetSettings {
   char network[33];
   char password[65];
@@ -454,6 +464,8 @@ const int BASKET_WIDTH = 24;
 const int BASKET_Y = 58;
 
 bool isNapping();
+void handleButtonOne(ButtonEvent event);
+void handleButtonTwo(ButtonEvent event);
 
 int keepInRange(int value, int smallest, int largest) {
   return constrain(value, smallest, largest);
@@ -1821,10 +1833,13 @@ int updateFromInternet(const NetSettings &wanted) {
 }
 
 // ----------------------------- Online visitors -----------------------------
-const char *const ONLINE_COMMANDS[] = {"nap", "play", "feed", "pet", "shake", "hi"};
+const char *const ONLINE_COMMANDS[] = {"nap", "play", "feed", "pet", "shake", "hi", "gm", "gn", "cute"};
 const char *const ONLINE_THANKS[] = {
   "nap time, thanks!", "that was fun!", "someone fed me!", "a visitor pet me!", "who shook me?!", "hi from the web!",
+  "good morning!", "good night!", "you're so cute!",
 };
+const char *const RUDE_WORDS[] = {"fuck", "shit", "bitch", "cunt", "nigg", "faggot", "slut", "whore", "porn", "hitler", "nazi", "killyourself"};
+const char *const LINK_SIGNS[] = {"http", "www", "://", ".com", ".net", ".org", ".gg", ".io", ".xyz"};
 const int ONLINE_COMMAND_COUNT = sizeof(ONLINE_COMMANDS) / sizeof(ONLINE_COMMANDS[0]);
 QueueHandle_t onlineCommands = nullptr;
 esp_mqtt_client_handle_t onlineClient = nullptr;
@@ -1858,8 +1873,16 @@ void onOnlineEvent(void *, esp_event_base_t, int32_t id, void *data) {
       const int length = strlen(ONLINE_COMMANDS[i]);
       if (event->total_data_len == length && event->data_len == length &&
           memcmp(event->data, ONLINE_COMMANDS[i], length) == 0) {
-        xQueueSend(onlineCommands, &i, 0);
+        const OnlineCommand command = {i, ""};
+        xQueueSend(onlineCommands, &command, 0);
       }
+    }
+    const int textLength = event->data_len - 4;  // Own text looks like "say hello".
+    if (event->total_data_len == event->data_len && textLength > 0 && textLength <= 20 &&
+        memcmp(event->data, "say ", 4) == 0) {
+      OnlineCommand command = {static_cast<uint8_t>(ONLINE_COMMAND_COUNT), ""};
+      memcpy(command.text, event->data + 4, textLength);
+      xQueueSend(onlineCommands, &command, 0);
     }
   }
 }
@@ -1945,6 +1968,10 @@ BLECharacteristic stateCharacteristic;
 BLECharacteristic screenCharacteristic;
 volatile bool phoneConnected = false;
 volatile bool restartAdvertising = false;
+volatile uint32_t pairingCode = 0;
+volatile uint32_t pairingStartedAt = 0;
+volatile bool pairing = false;
+const char TRUSTED_MARK = '\x01';  // In front of commands that came in encrypted.
 char sayText[21] = "";
 uint32_t sayUntil = 0;
 
@@ -2002,7 +2029,7 @@ size_t packPicture(uint8_t *to, size_t space) {
   static uint8_t pixels[PICTURE_BYTES];
   static bool bottomNext = false;
   size_t used = 0;
-  if (screenAsleep) {
+  if (screenAsleep || pairing) {  // The pairing code is only for whoever sees the board.
     to[0] = SCREEN_IS_OFF;
   } else {
     memset(pixels, 0, sizeof(pixels));
@@ -2060,7 +2087,21 @@ void updatePhoneRadio() {
     });
     server.onDisconnect([](BLEServer, const BLEConnInfo &, uint8_t) {
       phoneConnected = false;
+      pairing = false;
       restartAdvertising = true;
+    });
+    BLESecurity security = BLE.getSecurity();
+    security.setIOCapability(BLEIOCapability::DisplayOnly);
+    security.setAuthenticationMode(true, true, true);
+    security.setRandomPassKey();
+    security.regenPassKeyOnConnect(true);
+    security.onPassKeyDisplay([](const BLEConnInfo &, uint32_t code) {
+      pairingCode = code;
+      pairingStartedAt = millis();
+      pairing = true;
+    });
+    security.onAuthenticationComplete([](const BLEConnInfo &, bool) {
+      pairing = false;
     });
     BLEService service = server.createService(BLEUUID(BLE_SERVICE_ID));
     BLECharacteristic commands = service.createCharacteristic(
@@ -2069,7 +2110,19 @@ void updatePhoneRadio() {
     commands.onWrite([](BLECharacteristic characteristic, const BLEConnInfo &) {
       char command[COMMAND_SIZE] = "";
       copyText(command, characteristic.getStringValue().c_str(), sizeof(command));
-      xQueueSend(phoneCommands, command, 0);
+      if (command[0] != TRUSTED_MARK) {
+        xQueueSend(phoneCommands, command, 0);
+      }
+    });
+    BLECharacteristic secureCommands = service.createCharacteristic(
+        BLEUUID(BLE_SECURE_ID), BLEProperty::Write, BLEPermission::WriteAuthenticated);
+    secureCommands.onWrite([](BLECharacteristic characteristic, const BLEConnInfo &phone) {
+      char command[COMMAND_SIZE] = "";
+      command[0] = TRUSTED_MARK;
+      copyText(command + 1, characteristic.getStringValue().c_str(), sizeof(command) - 1);
+      if (phone.isEncrypted() && phone.isAuthenticated()) {
+        xQueueSend(phoneCommands, command, 0);
+      }
     });
     stateCharacteristic = service.createCharacteristic(
         BLEUUID(BLE_STATE_ID), BLEProperty::Read, BLEPermission::ReadOpen);
@@ -2125,13 +2178,13 @@ String stateAsJson() {
            "\"best\":%d,\"mood\":\"%s\",\"bright\":%d,\"needs\":%d,\"light\":%d,"
            "\"net\":%d,\"sky\":%d,\"temp\":%d,\"city\":\"%s\","
            "\"id\":\"%s\",\"online\":%d,\"live\":%d,\"screen\":1,"
-           "\"moves\":%d,\"learning\":%d,\"teaching\":%d}",
+           "\"moves\":%d,\"learning\":%d,\"teaching\":%d,\"sleep\":%d}",
            pet.joy, pet.energy, pet.fullness, petLevel(), xp % XP_PER_LEVEL, XP_PER_LEVEL,
            bestScore, moodName(), settings.brightness, settings.needs, settings.moodLight,
            static_cast<int>(netStatus), static_cast<int>(outsideSky),
            static_cast<int>(outsideTemperature), netSettings.city, petId, settings.online,
            static_cast<int>(onlineConnected), moves, static_cast<int>(learningPercent),
-           currentView == TEACH_VIEW);
+           currentView == TEACH_VIEW, settings.autoSleep);
   return String(text);
 }
 
@@ -2140,7 +2193,7 @@ String publicStateAsJson() {
   char text[200];
   snprintf(text, sizeof(text),
            "{\"on\":1,\"joy\":%d,\"energy\":%d,\"full\":%d,\"level\":%d,\"xp\":%d,"
-           "\"xpMax\":%d,\"best\":%d,\"mood\":\"%s\",\"light\":%d}",
+           "\"xpMax\":%d,\"best\":%d,\"mood\":\"%s\",\"light\":%d,\"words\":2}",
            pet.joy, pet.energy, pet.fullness, petLevel(), xp % XP_PER_LEVEL, XP_PER_LEVEL,
            bestScore, moodName(), settings.moodLight);
   return String(text);
@@ -2157,8 +2210,8 @@ void cleanText(char *text) {
   *to = '\0';
 }
 
-// Wi-Fi details arrive as "wifi<TAB>network<TAB>password<TAB>city". They are
-// only accepted over the USB cable, because Bluetooth could be listened to.
+// Wi-Fi details arrive as "wifi<TAB>network<TAB>password<TAB>city". They are only
+// accepted over the USB cable or from a phone that was paired with the code.
 void saveWifi(char *details) {
   char *password = strchr(details, '\t');
   char *city = password ? strchr(password + 1, '\t') : nullptr;
@@ -2181,18 +2234,18 @@ void saveWifi(char *details) {
   netRefresh = true;
 }
 
-void runCommand(char *command, bool overUsb) {
+void runCommand(char *command, bool trusted) {
   if (strcmp(command, "state") == 0) {
     return;
   }
   if (strncmp(command, "wifi\t", 5) == 0) {
-    if (overUsb) {
+    if (trusted) {
       saveWifi(command + 5);
     }
     return;
   }
   if (strncmp(command, "online ", 7) == 0) {
-    if (overUsb) {  // Only its owner can open Starbie to the internet.
+    if (trusted) {  // Only its owner can open Starbie to the internet.
       settings.online = atoi(command + 7) != 0;
       saveSettings();
       netRefresh = true;
@@ -2201,8 +2254,21 @@ void runCommand(char *command, bool overUsb) {
   }
 
   lastActivityAt = millis();
+  const bool wasAsleep = screenAsleep;
   if (screenAsleep) {
     wakeScreen();
+  }
+  if (strncmp(command, "press ", 6) == 0) {  // "press 1", or "press 1 hold"
+    const ButtonEvent event = strstr(command, "hold") ? HOLD_EVENT : TAP_EVENT;
+    if (!trusted || wasAsleep) {
+      return;  // Like the real buttons: the press that wakes Starbie does nothing else.
+    }
+    if (command[6] == '1') {
+      handleButtonOne(event);
+    } else if (command[6] == '2') {
+      handleButtonTwo(event);
+    }
+    return;
   }
   if (strncmp(command, "say ", 4) == 0) {
     cleanText(command + 4);
@@ -2213,6 +2279,11 @@ void runCommand(char *command, bool overUsb) {
   if (strncmp(command, "bright ", 7) == 0) {
     settings.brightness = constrain(atoi(command + 7), 0, 2);
     applyBrightness();
+    saveSettings();
+    return;
+  }
+  if (strncmp(command, "sleep ", 6) == 0) {
+    settings.autoSleep = constrain(atoi(command + 6), 0, 2);
     saveSettings();
     return;
   }
@@ -2257,9 +2328,43 @@ void runCommand(char *command, bool overUsb) {
   }
 }
 
+// Reads things like "sh1t" and "s h i t" as the word they mean.
+bool isFriendly(const char *text) {
+  char lower[24];
+  char letters[24];
+  int length = 0;
+  int digits = 0;
+  size_t at = 0;
+  for (; text[at] && at < sizeof(lower) - 1; at++) {
+    char letter = tolower(static_cast<unsigned char>(text[at]));
+    lower[at] = letter;
+    digits += letter >= '0' && letter <= '9';
+    const char *const lookAlikes = "013457@$!";
+    const char *const means = "oieastasi";
+    const char *const found = strchr(lookAlikes, letter);
+    letter = found ? means[found - lookAlikes] : letter;
+    if (letter >= 'a' && letter <= 'z') {
+      letters[length++] = letter;
+    }
+  }
+  lower[at] = '\0';
+  letters[length] = '\0';
+  for (const char *word : RUDE_WORDS) {
+    if (strstr(letters, word)) {
+      return false;
+    }
+  }
+  for (const char *sign : LINK_SIGNS) {
+    if (strstr(lower, sign)) {
+      return false;
+    }
+  }
+  return digits < 7;  // That many could be a phone number.
+}
+
 void updateOnline() {
   static uint32_t lastVisitAt = 0;
-  uint8_t command;
+  OnlineCommand command;
   while (onlineCommands && xQueueReceive(onlineCommands, &command, 0) == pdTRUE) {
     const uint32_t now = millis();
     if (!settings.online || now - lastVisitAt < ONLINE_COOLDOWN_MS ||
@@ -2267,11 +2372,21 @@ void updateOnline() {
         (screenAsleep && putToSleepByHand)) {
       continue;  // Visitors never interrupt the person holding Starbie.
     }
+    if (command.number >= ONLINE_COMMAND_COUNT) {
+      cleanText(command.text);
+      if (command.text[0] != '\0' && isFriendly(command.text)) {
+        lastVisitAt = now;
+        char say[26] = "say ";
+        copyText(say + 4, command.text, sizeof(say) - 4);
+        runCommand(say, false);
+      }
+      continue;
+    }
     lastVisitAt = now;
     char text[8];
-    copyText(text, ONLINE_COMMANDS[command], sizeof(text));
+    copyText(text, ONLINE_COMMANDS[command.number], sizeof(text));
     runCommand(text, false);
-    copyText(sayText, ONLINE_THANKS[command], sizeof(sayText));
+    copyText(sayText, ONLINE_THANKS[command.number], sizeof(sayText));
     sayUntil = millis() + (sceneStartedAt != 0 ? sceneDuration() : 0) + 5000;
   }
 
@@ -2291,10 +2406,20 @@ void updateOnline() {
 
 void updateRemote() {
   updateOnline();
+  if (pairing) {
+    lastActivityAt = millis();
+    if (screenAsleep) {
+      wakeScreen();
+    }
+    if (millis() - pairingStartedAt >= PAIRING_CODE_MS) {
+      pairing = false;
+    }
+  }
   char command[COMMAND_SIZE];
   while (phoneCommands && xQueueReceive(phoneCommands, command, 0) == pdTRUE) {
     if (settings.phone) {
-      runCommand(command, false);
+      const bool trusted = command[0] == TRUSTED_MARK;
+      runCommand(trusted ? command + 1 : command, trusted);
     }
   }
 
@@ -3229,8 +3354,25 @@ void drawSettings() {
   display.print("HOLD 2: BACK");
 }
 
+void drawPairingCode() {
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(1);
+  display.setCursor(13, 6);
+  display.print("TYPE THIS ON YOUR");
+  display.setCursor(31, 17);
+  display.print("PHONE OR PC");
+  char code[8];
+  snprintf(code, sizeof(code), "%06lu", static_cast<unsigned long>(pairingCode));
+  display.setTextSize(3);
+  display.setCursor(11, 35);
+  display.print(code);
+}
+
 void drawCurrentView() {
-  if (currentView == MENU_VIEW) {
+  if (pairing) {
+    drawPairingCode();
+  } else if (currentView == MENU_VIEW) {
     drawMenu();
   } else if (currentView == LEVEL_VIEW) {
     drawLevel();
@@ -3289,7 +3431,7 @@ void setup() {
   netLock = xSemaphoreCreateMutex();
   phoneCommands = xQueueCreate(6, COMMAND_SIZE);
   makePetId();
-  onlineCommands = xQueueCreate(4, sizeof(uint8_t));
+  onlineCommands = xQueueCreate(4, sizeof(OnlineCommand));
   loadMoves();
   updatePhoneRadio();
   xTaskCreate(netTask, "net", 10240, nullptr, 1, nullptr);

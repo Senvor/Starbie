@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Starbie remote</title>
+<title>Starbie</title>
 <meta name="description" content="Feed, pet and shake Starbie, a star-shaped digital pet, from your phone or computer.">
-<meta property="og:title" content="Starbie remote">
-<meta property="og:description" content="A star-shaped PCB pet you can feed, pet and shake from your browser.">
+<meta property="og:title" content="Starbie">
+<meta property="og:description" content="A real star-shaped pet on a circuit board. Feed it, pet it and shake it from your browser.">
 <meta property="og:image" content="https://starbie.senvor.dev/og.jpg">
 <meta property="og:url" content="https://starbie.senvor.dev/">
 <meta name="twitter:image" content="https://starbie.senvor.dev/og.jpg">
@@ -16,6 +16,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<script>
+// The Starbie that everyone meets at the plain address: its id, from "Your link".
+const MAIN_PET = '';
+// One file, two pages: visitors who follow a link only get to play. Its owner gets
+// the remote, which is always at ?remote.
+const query = new URLSearchParams(location.search), wantedPet = query.get('pet') || MAIN_PET;
+const petId = !query.has('remote') && /^[0-9a-f]{8}$/.test(wantedPet) ? wantedPet : '';
+if (petId) { document.documentElement.classList.add('visit'); document.title = 'Play with Starbie'; document.querySelector('meta[name=theme-color]').content = '#ffc928'; }
+</script>
 <style>
 :root{--board:#101311;--raised:#1a1e1b;--line:#3a413b;--silk:#f3f1e6;--dim:#aab0a6;--key:#ffc928;--key-side:#c98f00;--housing:#efe8d0;--led:#38e05a;color-scheme:dark}
 *{box-sizing:border-box}
@@ -31,7 +40,7 @@ header p{margin:6px 0 0;color:var(--dim)}
 .connect{display:flex;flex-wrap:wrap;gap:10px}
 button,input{font:inherit}
 .plain{background:none;color:var(--silk);border:2px solid var(--line);border-radius:8px;padding:9px 16px;cursor:pointer;min-height:46px;text-decoration:none;display:inline-block}
-.plain[hidden]{display:none}
+.plain[hidden],.say[hidden]{display:none!important}
 .plain:hover{border-color:var(--silk)}
 .plain.main{background:var(--silk);color:var(--board);border-color:var(--silk);font-weight:700}
 :focus-visible{outline:3px solid var(--key);outline-offset:3px}
@@ -40,6 +49,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .screen{background:#1b4b78;border-radius:10px;padding:clamp(20px,4vw,34px) clamp(12px,2vw,18px);position:relative}
 .screen i{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--board);border:3px solid #cdbb84}
 .screen i:nth-of-type(1){left:7px;top:7px}.screen i:nth-of-type(2){right:7px;top:7px}.screen i:nth-of-type(3){left:7px;bottom:7px}.screen i:nth-of-type(4){right:7px;bottom:7px}
+.press{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px}.press[hidden]{display:none}.press .plain{flex:1;touch-action:none;user-select:none;-webkit-user-select:none}.press p{width:100%;margin:0;color:var(--dim);font-size:.95rem}
+select{font:inherit;width:100%;background:var(--raised);color:var(--silk);border:2px solid var(--line);border-radius:8px;padding:9px 12px;min-height:46px;margin-top:5px}.settings:disabled{opacity:.5}.settings .tick{margin:0}
 .teach{display:flex;flex-wrap:wrap;gap:12px}
 canvas{display:block;width:100%;image-rendering:pixelated;background:#000;border-radius:3px}
 .under{display:flex;align-items:center;gap:12px;margin:16px 0 22px;min-height:32px}
@@ -72,14 +83,40 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 .about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
 .about img{width:100%;height:auto;display:block}
 @media(max-width:760px){.toy,.wifi,.about{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:repeat(6,1fr)}.key{grid-column:span 2}.key:nth-child(n+4){grid-column:span 3}#status{font-size:.95rem}}
+.visitor{display:none}
+.visit{--board:#ffc928;--raised:#ffe08a;--line:#8a6900;--silk:#221b05;--dim:#4d3d08;--key-side:#b98500;color-scheme:light}
+.visit .owner{display:none!important}.visit .visitor{display:block}
+.visit main{max-width:760px}
+.visit header{display:block;text-align:center;margin-bottom:22px}.visit header p{margin:10px auto 0;font-size:1.1rem}
+.visit a{color:var(--silk)}.visit :focus-visible{outline-color:var(--silk)}
+.visit .toy{display:block}.visit .screen{background:#221b05;border-radius:14px}.visit .screen i{display:none}
+.visit #status{margin:18px auto 0;padding:7px 18px;border-radius:99px;background:var(--raised);color:var(--silk);width:fit-content;text-align:center}
+.visit.live #status{background:#221b05;color:#fff}.visit.live #status::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#38e05a;margin-right:9px}
+.visit .led{border:2px solid var(--silk);box-shadow:none}
+.visit .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:22px}.visit .stats .stat{grid-template-columns:1fr auto;gap:4px 8px;margin:0}.visit .stats .bar{grid-column:1/3;grid-row:2}.visit .stats .level{display:none}
+.visit .keys.wait .key{opacity:.5;cursor:wait}
+.visit .key{background:#221b05}.visit .key span{background:#fff6d6;box-shadow:0 6px 0 #cbbb84}.visit .key:active span{box-shadow:none}
+.visit .say button{border-color:var(--silk);font-weight:700;padding:9px 28px}
+.visit .say{max-width:520px;margin:14px auto 0}.visit .say label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.visit .say div{display:block}.visit .say input{background:#fff6d6;border-color:var(--silk)}.visit .say input::placeholder{color:#6b5a1c}.visit .say.wait button{opacity:.5;cursor:wait}
+.crowd{text-align:center;margin:10px auto 0!important;color:var(--dim)}
+.visit .screen{overflow:hidden}
+.float{position:absolute;bottom:6px;font-size:clamp(26px,6vw,40px);pointer-events:none;animation:rise 2.4s ease-out forwards}
+@keyframes rise{to{transform:translate(var(--drift),-300px) rotate(var(--spin));opacity:0}}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin-top:20px}.row p{margin:0;width:100%;text-align:center;font-weight:700}
+.row .plain{border-color:var(--silk);background:none}.row .plain:hover{background:var(--raised)}.row.wait .plain{opacity:.5;cursor:wait}
+.row .round,.row .round:hover{background:#221b05;border-color:#221b05}.row .round{font-size:1.5rem;line-height:1;padding:8px 14px}
+.news{list-style:none;padding:0;margin:0;display:grid;gap:8px}.news li{background:var(--raised);border-radius:8px;padding:8px 14px;display:flex;justify-content:space-between;gap:12px}.news time{color:var(--dim)}
+.visit footer{margin-top:48px;text-align:center;color:var(--dim);font-size:.95rem}.visit footer p{margin:0 auto}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <div><h1>Starbie</h1><p>A star-shaped pet that lives on a circuit board. This is its remote.</p></div>
-  <div class="connect">
+  <div class="owner"><h1>Starbie</h1><p>A star-shaped pet that lives on a circuit board. This is its remote.</p></div>
+  <div class="visitor"><h1>Meet Starbie</h1><p>It's a real little pet on a real circuit board. Press a button, and it happens on its screen.</p></div>
+  <p class="visitor crowd" id="crowd"></p>
+  <div class="connect owner">
     <button class="plain main" id="bluetooth">Connect by Bluetooth</button>
     <button class="plain" id="usb">Connect by USB</button>
     <button class="plain" id="disconnect" hidden>Disconnect</button>
@@ -92,7 +129,8 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <div class="screen"><i></i><i></i><i></i><i></i><canvas id="screen" width="128" height="64" role="img" aria-label="Starbie walking around on its screen"></canvas></div>
     <div class="under"><div class="led"></div><div class="mood" id="mood" aria-live="polite">happy</div><div id="status" role="status">Practice pet, nothing connected</div></div>
   </div>
-  <div>
+  <div class="stats">
+    <div class="press owner" id="press" hidden><button class="plain" type="button" data-press="1">Button 1</button><button class="plain" type="button" data-press="2">Button 2</button><p>These press the real buttons. Hold them for the second action.</p></div>
     <div class="stat"><b>Joy</b><div class="bar"><span id="joyBar"></span></div><output id="joy"></output></div>
     <div class="stat"><b>Energy</b><div class="bar"><span id="energyBar"></span></div><output id="energy"></output></div>
     <div class="stat"><b>Full</b><div class="bar"><span id="fullBar"></span></div><output id="full"></output></div>
@@ -108,9 +146,15 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   <button class="key" data-do="shake"><span>Shake</span></button>
 </div>
 
+<div class="visitor">
+  <div class="row" id="lines"><p>Say something on its screen</p><button class="plain" type="button" data-line="hi">Hi!</button><button class="plain more" type="button" data-line="gm" hidden>Good morning</button><button class="plain more" type="button" data-line="gn" hidden>Good night</button><button class="plain more" type="button" data-line="cute" hidden>You're so cute</button></div>
+  <div class="row"><p>Send a reaction to everyone here</p><button class="plain round" type="button" data-react="0" aria-label="Heart">❤️</button><button class="plain round" type="button" data-react="1" aria-label="Star">⭐</button><button class="plain round" type="button" data-react="2" aria-label="Laughing">😂</button></div>
+  <section><h2>Just now</h2><ul class="news" id="news"><li>Nothing yet. Be the first to play with it!</li></ul></section>
+</div>
+
 <form class="say" id="say"><div><label for="words">Make it say something</label><input id="words" maxlength="20" placeholder="hello frens" autocomplete="off"></div><button class="plain" id="sayButton">Say it</button></form>
 
-<section class="wifi">
+<section class="wifi owner">
   <div><h2>Teach it your moves</h2>
   <p>Make up a move, like a twist, a nod or a circle, and show it 5 times. A tiny neural network on Starbie learns it. After that, the move does the action you picked.</p>
   <p>It all happens on the board, and nothing about how you move is sent anywhere. Without this page: open Starbie's menu, tilt to an action and hold Button 1.</p></div>
@@ -122,26 +166,38 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   </div>
 </section>
 
-<section class="wifi">
+<section class="wifi owner">
+  <div><h2>Settings</h2>
+  <p>The same settings as on Starbie's own settings page.</p>
+  <p id="settingsStatus">Connect by Bluetooth or USB to change them.</p></div>
+  <fieldset class="settings" id="settings" disabled>
+    <label>Screen brightness<select data-set="bright"><option value="0">Low</option><option value="1">Medium</option><option value="2">Brightest</option></select></label>
+    <label>Screen turns off after<select data-set="sleep"><option value="0">Never</option><option value="1">1 minute</option><option value="2">5 minutes</option></select></label>
+    <label class="tick"><input type="checkbox" data-set="light"> Mood light</label>
+    <label class="tick"><input type="checkbox" data-set="needs"> Gets hungry, tired and bored over time</label>
+  </fieldset>
+</section>
+
+<section class="wifi owner">
   <div><h2>Clock and weather</h2>
   <p>Give Starbie your Wi-Fi and it shows the time and the weather outside. When it rains outside, it rains on its screen too.</p>
-  <p>This only works over USB, from Chrome or Edge on a computer. Your password goes down the cable and is saved on the board. This page never stores it or sends it anywhere else.</p></div>
+  <p>Your password goes straight to Starbie and is saved on the board. This page never stores it or sends it anywhere else. Over Bluetooth, you type the code from its screen once, and then everything is encrypted.</p></div>
   <form id="wifi"><fieldset id="wifiFields" disabled>
     <div><label for="ssid">Wi-Fi name (2.4 GHz)</label><input id="ssid" maxlength="32" required autocomplete="off"></div>
     <div><label for="pass">Wi-Fi password</label><input id="pass" type="password" maxlength="63" autocomplete="off"></div>
     <div><label for="city">City for the weather</label><input id="city" maxlength="40" placeholder="New Delhi" autocomplete="off"></div>
     <div><button class="plain main">Save on Starbie</button></div>
-  </fieldset><p id="wifiStatus" role="status">Connect by USB to set this up.</p></form>
+  </fieldset><p id="wifiStatus" role="status">Connect by Bluetooth or USB to set this up.</p></form>
 </section>
 
-<section class="wifi">
+<section class="wifi owner">
   <div><h2>Let anyone play</h2>
   <p>Turn this on and anyone with your link can feed, pet and shake your real Starbie from anywhere, and watch how it's doing.</p>
-  <p>Visitors can't write on its screen, change settings, or see your city or Wi-Fi. They can see when it's switched on. Turn it off here or with ONLINE in Starbie's settings.</p></div>
+  <p>Visitors can write short messages on its screen too. Rude words, links and phone numbers are blocked, but the filter can't catch everything. They can't change settings, or see your city or Wi-Fi. They can see when it's switched on. Turn it off here or with ONLINE in Starbie's settings.</p></div>
   <div>
     <label class="tick"><input type="checkbox" id="online" disabled> Let anyone online play with my Starbie</label>
     <div id="share" hidden><label for="shareLink">Your link</label><div class="copy"><input id="shareLink" readonly><button class="plain" id="copy" type="button">Copy</button></div></div>
-    <p id="onlineStatus" role="status">Connect by USB to change this.</p>
+    <p id="onlineStatus" role="status">Connect by Bluetooth or USB to change this.</p>
   </div>
 </section>
 
@@ -150,21 +206,21 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   <div><h2>The real one</h2>
   <p>Starbie runs on a XIAO ESP32-C3. It feels when you tilt or shake it, plays a star-catching game, and gets angry if you bonk it too much.</p>
   <p>The board, the code and the build journal are all on <a href="https://github.com/Senvor/Starbie">GitHub</a>. Made by <a href="https://senvor.dev">Senvor</a>.</p>
-  <p>Built one yourself? <a href="install/">Install the code from your browser</a>.</p>
-  <p>Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>.</p></div>
+  <p class="owner">Built one yourself? <a href="install/">Install the code from your browser</a>.</p>
+  <p class="owner">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>.</p></div>
 </section>
+<footer class="visitor"><p>Is this your Starbie? <a href="?remote">Open its remote</a>.</p></footer>
 </main>
 
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const SERVICE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00001';
-// The Starbie that visitors meet when a link names no other one: its id, from "Your link".
-const MAIN_PET = '';
 const MOODS = ['happy', 'hungry', 'sleepy', 'bored', 'angry', 'asleep', 'busy', 'flying', 'dizzy'];
 const COMMAND = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00002';
-const ONLINE_SERVER = new URLSearchParams(location.search).get('server') === 'test' && location.hostname === 'localhost' ? 'ws://localhost:8885' : 'wss://broker.hivemq.com:8884/mqtt';
+const ONLINE_SERVER = query.get('server') === 'test' && location.hostname === 'localhost' ? 'ws://localhost:8885' : 'wss://broker.hivemq.com:8884/mqtt';
 const STATE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003';
+const SECURE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00005';
 const SCREEN = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00004';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -271,6 +327,7 @@ function draw(t) {
   if (t < bubbleEnd && bubble) {
     ctx.font = '8px monospace'; const w = Math.min(126, Math.ceil(ctx.measureText(bubble).width) + 8), bx = Math.round(clamp(x + 16 - w / 2, 0, 128 - w));
     px(bx, 0, w, 13); px(bx + 1, 1, w - 2, 11, '#000'); px(clamp(x + 16, bx + 3, bx + w - 6), 12, 3, 3); ctx.fillStyle = '#fff'; ctx.fillText(bubble, bx + 4, 9);
+    const area = ctx.getImageData(bx, 0, w, 13); for (let i = 0; i < area.data.length; i += 4) area.data[i] = area.data[i + 1] = area.data[i + 2] = area.data[i] > 105 ? 255 : 0; ctx.putImageData(area, bx, 0);  // Real pixels, no blur.
   }
   requestAnimationFrame(draw);
 }
@@ -287,12 +344,13 @@ function show() {
   const colour = {happy: '#38e05a', hungry: '#ffc928', sleepy: '#4a7dff', bored: '#ff4b3e', angry: '#ff2a1c', asleep: '#7a4bd8', busy: '#ff8a3c', flying: '#ff5fc4', dizzy: '#38e05a'}[mood] || '#38e05a';
   document.documentElement.style.setProperty('--led', link && !pet.light ? '#3a413b' : colour);
   showOwner();
-  if (link && link.kind === 'usb') $('wifiStatus').textContent = pet.net === 2 ? (pet.sky ? `Working. ${pet.city}: ${pet.temp}°C and ${SKY[pet.sky]}.` : 'Working. Add a city to see the weather too.') : NET[pet.net] || '';
+  if (link && link.setup && link.seen) $('wifiStatus').textContent = pet.net === 2 ? (pet.sky ? `Working. ${pet.city}: ${pet.temp}°C and ${SKY[pet.sky]}.` : 'Working. Add a city to see the weather too.') : NET[pet.net] || '';
 }
 show(); setInterval(show, 500);
 
 const TEACHABLE = ['nap', 'play', 'feed', 'pet'];  // Same order as MENU_ITEMS in Starbie.ino.
 function showMoves() {
+  if (petId) { for (const button of document.querySelectorAll('.more')) button.hidden = !!link && !pet.words; $('say').hidden = !!link && !(pet.words > 1); }  // Older code knows less.
   const mine = link && link.kind !== 'online' && link.seen, can = mine && pet.moves !== undefined;
   const known = can ? TEACHABLE.filter((name, i) => pet.moves >> i & 1) : [];
   for (const button of document.querySelectorAll('[data-teach]')) { const name = button.dataset.teach; button.disabled = !can || !!pet.teaching; button.textContent = name[0].toUpperCase() + name.slice(1) + (known.includes(name) ? ' ✓' : ''); }
@@ -306,10 +364,13 @@ $('forget').onclick = () => { if (link && link.kind !== 'online' && confirm('For
 
 function showOwner() {
   showMoves();
-  const usb = link && link.kind === 'usb', known = usb && link.seen;
+  const own = !!link && link.kind !== 'online' && !!link.seen; $('settings').disabled = !own; $('press').hidden = !(own && link.setup && pet.sleep !== undefined);
+  $('settingsStatus').hidden = own;
+  if (own) for (const field of document.querySelectorAll('[data-set]')) { const v = pet[field.dataset.set]; field.disabled = v === undefined; if (v === undefined || document.activeElement === field && field.tagName === 'SELECT' || Date.now() - (field.changed || 0) < 2500) continue; if (field.type === 'checkbox') field.checked = !!v; else field.value = v; }
+  const usb = link && link.setup, known = usb && link.seen;
   $('online').disabled = !(known && pet.id); if (known) $('online').checked = !!pet.online;
   $('share').hidden = !(known && pet.id && pet.online); if (known && pet.id) $('shareLink').value = 'https://starbie.senvor.dev/?pet=' + pet.id;
-  $('onlineStatus').textContent = !usb ? 'Connect by USB to change this.' : !known ? '' : !pet.id ? 'Your Starbie needs the newest code for this. Use "Install on a board" at the top.'
+  $('onlineStatus').textContent = !usb ? 'Connect by Bluetooth or USB to change this.' : !known ? '' : !pet.id ? 'Your Starbie needs the newest code for this. Use "Install on a board" at the top.'
     : !pet.online ? '' : pet.net === 0 ? 'Now add your Wi-Fi above, and it goes online.' : pet.live ? "It's online. Share your link!" : 'Going online. This can take a minute.';
 }
 
@@ -335,9 +396,9 @@ const encode = text => new TextEncoder().encode(text);
 function gotState(text) { try { const s = JSON.parse(text); if (typeof s.joy === 'number') { pet = {...pet, ...s}; if (link) link.seen = Date.now(); show(); } } catch (e) { /* half a message: the next one is complete */ } }
 function linked(newLink) {
   if (link) clearInterval(link.timer);
-  link = newLink; link.seen = 0; real.at = 0; pet.screen = 0; delete pet.moves; pet.teaching = 0; visitorMode(false); $('bluetooth').hidden = $('usb').hidden = true; $('disconnect').hidden = false;
+  link = newLink; link.seen = 0; real.at = 0; pet.screen = 0; delete pet.moves; delete pet.sleep; pet.teaching = 0; visitorMode(false); $('bluetooth').hidden = $('usb').hidden = true; $('disconnect').hidden = false;
   $('status').textContent = link.kind === 'usb' ? 'Connected by USB' : 'Connected by Bluetooth';
-  $('wifiFields').disabled = link.kind !== 'usb'; if (link.kind !== 'usb') $('wifiStatus').textContent = 'Connect by USB to set this up.';
+  $('wifiFields').disabled = !link.setup; if (!link.setup) $('wifiStatus').textContent = 'Your Starbie needs the newest code to do this over Bluetooth. Use USB, or "Install on a board" at the top.';
   const mine = link; link.timer = setInterval(() => mine.poll().catch(() => {}), 1000);
   // Ask for the next picture as soon as one is in, so a slow cable or phone just gets fewer.
   if (link.picture) (async () => { while (link === mine) { if (pet.screen && mine.seen) await mine.picture().catch(() => {}); await new Promise(done => setTimeout(done, 40)); } })();
@@ -345,21 +406,19 @@ function linked(newLink) {
 }
 function unlinked(message) {
   if (!link) return; clearInterval(link.timer); link = null; $('bluetooth').hidden = $('usb').hidden = false; $('disconnect').hidden = true;
-  $('wifiFields').disabled = true; $('wifiStatus').textContent = 'Connect by USB to set this up.'; $('status').textContent = message;
+  $('wifiFields').disabled = true; $('wifiStatus').textContent = 'Connect by Bluetooth or USB to set this up.'; $('status').textContent = message;
   if (online.live) meetOnline();
 }
 
 // ---------- Visiting a Starbie over the internet ----------
 // The board and this page meet on a free public message server (MQTT). Everything
 // on it is public, so nothing from it is trusted: see cleanState().
-const wanted = new URLSearchParams(location.search).get('pet') || MAIN_PET;
-const petId = /^[0-9a-f]{8}$/.test(wanted) ? wanted : '';
 const online = {live: false, seen: 0, socket: null, wait: 3000};
 
 function cleanState(s) {
   const number = (v, max) => clamp(Math.floor(Number(v)) || 0, 0, max);
   return {joy: number(s.joy, 100), energy: number(s.energy, 100), full: number(s.full, 100), level: number(s.level, 9999), xp: number(s.xp, 9999),
-    xpMax: number(s.xpMax, 9999), best: number(s.best, 99999), mood: MOODS.includes(s.mood) ? s.mood : 'happy', light: s.light ? 1 : 0};
+    words: number(s.words, 9), xpMax: number(s.xpMax, 9999), best: number(s.best, 99999), mood: MOODS.includes(s.mood) ? s.mood : 'happy', light: s.light ? 1 : 0};
 }
 // The few MQTT messages this page needs, written out by hand.
 const field = text => { const b = encode(text); return [b.length >> 8, b.length & 255, ...b]; };
@@ -372,6 +431,7 @@ function readPackets(bytes, each) {
     each(bytes[0], bytes.subarray(at, at + size)); bytes = bytes.slice(at + size);
   }
 }
+const topic = name => `starbie/v1/${petId}/${name}`;
 function openOnline() {
   const socket = online.socket = new WebSocket(ONLINE_SERVER, 'mqtt'); socket.binaryType = 'arraybuffer';
   const name = 'starbie-web-' + Array.from(crypto.getRandomValues(new Uint8Array(5)), b => b.toString(16).padStart(2, '0')).join('');
@@ -380,8 +440,12 @@ function openOnline() {
   socket.onmessage = e => {
     const joined = new Uint8Array(rest.length + e.data.byteLength); joined.set(rest); joined.set(new Uint8Array(e.data), rest.length);
     rest = readPackets(joined, (type, body) => {
-      if (type >> 4 === 2 && body[1] === 0) { online.wait = 3000; socket.send(packet(0x82, [0, 1, ...field(`starbie/v1/${petId}/state`), 0])); ping = setInterval(() => socket.send(packet(0xc0, [])), 30000); }
-      else if (type >> 4 === 3) { try { heardOnline(JSON.parse(new TextDecoder().decode(body.subarray(2 + (body[0] << 8 | body[1])))), type & 1); } catch (error) { /* not from a Starbie */ } }
+      if (type >> 4 === 2 && body[1] === 0) { online.wait = 3000; socket.send(packet(0x82, [0, 1, ...['state', 'do', 'here', 'react'].flatMap(t => [...field(topic(t)), 0])])); setTimeout(sayHere, 300); ping = setInterval(() => socket.send(packet(0xc0, [])), 30000); }
+      else if (type >> 4 === 3) {
+        const end = 2 + (body[0] << 8 | body[1]), from = new TextDecoder().decode(body.subarray(2, end)).split('/').pop(), text = body.length - end > 400 ? '' : new TextDecoder().decode(body.subarray(end));
+        if (from === 'state') { try { heardOnline(JSON.parse(text), type & 1); } catch (error) { /* not from a Starbie */ } }
+        else if (!(type & 1)) heardVisitor(from, text);
+      }
     });
   };
   socket.onclose = () => { clearInterval(ping); lostOnline(); setTimeout(openOnline, online.wait); online.wait = Math.min(60000, online.wait * 2); };
@@ -392,36 +456,87 @@ function heardOnline(state, old) {
   if (old) { if (!link) pet = {...pet, ...cleanState(state)}; return; }
   online.seen = Date.now(); online.live = true;
   if (!link) meetOnline();
-  if (link && link.kind === 'online') { const before = pet.mood; pet = {...pet, ...cleanState(state)}; link.seen = Date.now(); if (pet.mood === 'flying' && before !== 'flying' && !act) start('shake'); show(); }
+  if (link && link.kind === 'online') { const before = pet.mood, level = pet.level; pet = {...pet, ...cleanState(state)}; link.seen = Date.now(); if (online.met && pet.level > level) { report(`Starbie reached level ${pet.level}!`); for (let i = 0; i < 14; i++) setTimeout(() => float(['⭐', '🎉'][i % 2]), i * 90); } online.met = true; if (pet.mood === 'flying' && before !== 'flying' && !act) start('shake'); show(); }
 }
-function lostOnline() { online.live = false; if (link && link.kind === 'online') { link = null; visitorMode(false); } if (!link) $('status').textContent = 'The real Starbie is offline. This is a practice pet.'; }
+// ---------- Everybody else who is visiting ----------
+// Visitors only send words from these lists, and anything else is ignored.
+const NEWS = {feed: 'fed Starbie a cookie', play: 'played ball with Starbie', pet: 'petted Starbie', nap: 'put Starbie to bed', shake: 'shook Starbie', hi: 'said hi', gm: 'said good morning', gn: 'said good night', cute: 'called Starbie cute'};
+const LINES = {hi: 'hi from the web!', gm: 'good morning!', gn: 'good night!', cute: "you're so cute!"};
+// The same check as isFriendly() in Starbie.ino.
+const RUDE = ['fuck', 'shit', 'bitch', 'cunt', 'nigg', 'faggot', 'slut', 'whore', 'porn', 'hitler', 'nazi', 'killyourself'], LINKS = ['http', 'www', '://', '.com', '.net', '.org', '.gg', '.io', '.xyz'];
+const plain = text => text.replace(/[^ -~]|["\\]/g, '').trim().slice(0, 20);
+function friendly(text) { const lower = text.toLowerCase(), letters = lower.replace(/[013457@$!]/g, c => 'oieastasi'['013457@$!'.indexOf(c)]).replace(/[^a-z]/g, ''); return !RUDE.some(w => letters.includes(w)) && !LINKS.some(w => lower.includes(w)) && lower.replace(/\D/g, '').length < 7; }
+const REACTIONS = ['❤️', '⭐', '😂'];
+const me = petId ? Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join('') : '';
+const crowd = new Map(), news = [];
+let mine = {text: '', at: 0}, heardDoAt = 0, replyTimer = 0, reactedAt = 0;
+function publish(name, text) { if (online.socket && online.socket.readyState === 1) online.socket.send(packet(0x30, [...field(topic(name)), ...encode(text)])); }
+function sayHere() { publish('here', me); }
+function countCrowd() { for (const [id, at] of crowd) if (Date.now() - at > 50000) crowd.delete(id); const n = Math.max(1, crowd.size); $('crowd').textContent = n > 99 ? 'More than 99 people are here' : n === 1 ? "You're the only one here right now" : `${n} people are here`; }
+function float(emoji) {
+  const box = document.querySelector('.screen'); if (box.querySelectorAll('.float').length > 20 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const bit = document.createElement('span'); bit.className = 'float'; bit.textContent = emoji; bit.style.left = 5 + Math.random() * 85 + '%'; bit.style.setProperty('--drift', Math.random() * 80 - 40 + 'px'); bit.style.setProperty('--spin', Math.random() * 60 - 30 + 'deg'); box.append(bit); setTimeout(() => bit.remove(), 2400);
+}
+function report(text) { news.unshift({text, at: Date.now()}); news.length = Math.min(news.length, 5); showNews(); }
+function showNews() { if (!news.length) return; $('news').replaceChildren(...news.map(({text, at}) => { const item = document.createElement('li'), when = document.createElement('time'), minutes = Math.floor((Date.now() - at) / 60000); item.textContent = text; when.textContent = minutes ? minutes + ' min ago' : 'now'; item.append(when); return item; })); }
+function heardVisitor(from, text) {
+  if (from === 'here' && /^[0-9a-f]{8}$/.test(text)) {
+    const isNew = !crowd.has(text); if (isNew && crowd.size > 150) return; crowd.set(text, Date.now()); countCrowd();
+    if (isNew && text !== me && !replyTimer) replyTimer = setTimeout(() => { replyTimer = 0; sayHere(); }, 200 + Math.random() * 2000);  // So that a newcomer sees us too.
+  } else if (from === 'react' && /^[0-2]$/.test(text)) float(REACTIONS[text]);
+  else if (from === 'do' && text.startsWith('say ') && online.live && Date.now() - heardDoAt > 3900) {
+    const words = plain(text.slice(4)); if (!words || text.length > 24 || !friendly(words)) return;
+    heardDoAt = Date.now(); const byMe = mine.text === text && Date.now() - mine.at < 5000; report(`${byMe ? 'You' : 'Someone'} wrote “${words}”`); if (!byMe) { bubble = words; bubbleEnd = performance.now() + 8000; }
+  } else if (from === 'do' && Object.hasOwn(NEWS, text) && online.live && Date.now() - heardDoAt > 3900) {
+    heardDoAt = Date.now(); const byMe = mine.text === text && Date.now() - mine.at < 5000; mine.at = 0; report((byMe ? 'You ' : 'Someone ') + NEWS[text]);
+    if (!byMe) { if (LINES[text]) { bubble = LINES[text]; bubbleEnd = performance.now() + 5000; } else if (!act) start(text); }
+  }
+}
+function lostOnline() { online.live = false; if (link && link.kind === 'online') { link = null; visitorMode(false); } if (!link) $('status').textContent = 'Starbie is offline right now. Play with this practice one!'; }
 function meetOnline() {
-  link = {kind: 'online', seen: Date.now(), poll: async () => {}, close: async () => {}, send: async text => { if (online.socket.readyState !== 1) throw new Error('offline'); online.socket.send(packet(0x30, [...field(`starbie/v1/${petId}/do`), ...encode(text)])); }};
-  visitorMode(true); $('status').textContent = "Live: you're playing with the real Starbie!";
+  link = {kind: 'online', seen: Date.now(), poll: async () => {}, close: async () => {}, send: async text => { if (online.socket.readyState !== 1) throw new Error('offline'); mine = {text, at: Date.now()}; publish('do', text); }};
+  visitorMode(true); $('status').textContent = "Live: you're playing with the real one!";
 }
-function visitorMode(on) { $('words').disabled = on; $('words').placeholder = on ? 'Visitors can say hi' : 'hello frens'; $('sayButton').textContent = on ? 'Say hi' : 'Say it'; if (on) $('words').value = ''; }
-if (petId) { $('status').textContent = 'Looking for the real Starbie…'; openOnline(); setTimeout(() => { if (!link && !online.live) lostOnline(); }, 20000); setInterval(() => { if (online.live && Date.now() - online.seen > 45000) lostOnline(); }, 5000); }
+function visitorMode(on) { document.documentElement.classList.toggle('live', on); }
+if (petId) { $('lines').after($('say')); $('words').placeholder = 'Or write your own'; $('words').setAttribute('aria-label', 'Your own message, up to 20 letters'); document.querySelector('header').insertBefore($('status'), $('crowd')); countCrowd(); setInterval(() => { countCrowd(); showNews(); }, 5000); setInterval(sayHere, 20000); $('status').textContent = 'Looking for the real Starbie…'; openOnline(); setTimeout(() => { if (!link && !online.live) lostOnline(); }, 20000); setInterval(() => { if (online.live && Date.now() - online.seen > 45000) lostOnline(); }, 5000); }
 // Inside another page's frame the browser blocks both, so open the real page instead.
 const framed = () => window.top !== window.self && !!window.open('https://starbie.senvor.dev/', '_blank');
 
 $('bluetooth').onclick = async () => {
   if (framed()) return;
-  if (!navigator.bluetooth) { $('status').textContent = "This browser can't use Bluetooth. Try Chrome on Android, or Chrome or Edge on a computer."; return; }
-  try {
-    const device = await navigator.bluetooth.requestDevice({filters: [{services: [SERVICE]}]});
-    $('status').textContent = 'Connecting…';
-    device.addEventListener('gattserverdisconnected', () => unlinked('Starbie went out of range or was switched off'));
-    const service = await (await device.gatt.connect()).getPrimaryService(SERVICE);
-    const command = await service.getCharacteristic(COMMAND), state = await service.getCharacteristic(STATE);
-    const screen = await service.getCharacteristic(SCREEN).catch(() => null);  // Older code doesn't have it.
-    let queue = Promise.resolve();  // Bluetooth can only do one thing at a time.
-    const inTurn = job => { const result = queue.then(job); queue = result.catch(() => {}); return result; };
-    linked({kind: 'bluetooth',
-      send: text => inTurn(() => command.writeValueWithResponse(encode(text))),
-      poll: () => inTurn(async () => gotState(new TextDecoder().decode(await state.readValue()))),
-      picture: screen && (() => inTurn(async () => { const v = await screen.readValue(); gotPicture(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); })),
-      close: async () => device.gatt.disconnect()});
-  } catch (e) { $('status').textContent = e.name === 'NotFoundError' ? 'No Starbie chosen' : "Couldn't connect. Move closer and try again."; }
+  if (!navigator.bluetooth) { $('status').textContent = "This browser can't use Bluetooth. Use Chrome on Android, Chrome or Edge on a computer, or the Bluefy browser on an iPhone."; return; }
+  let device; try { device = await navigator.bluetooth.requestDevice({filters: [{services: [SERVICE]}]}); } catch (e) { $('status').textContent = e.name === 'NotFoundError' ? 'No Starbie chosen' : "Couldn't use Bluetooth. Is it switched on?"; return; }
+  const pause = ms => new Promise(done => setTimeout(done, ms));
+  let part = null, closing = false, queue = Promise.resolve();
+  const inTurn = job => { const result = queue.then(job); queue = result.catch(() => {}); return result; };  // Bluetooth can only do one thing at a time.
+  const reach = async () => {
+    const service = await (await device.gatt.connect()).getPrimaryService(SERVICE), optional = id => service.getCharacteristic(id).catch(() => null);  // Older code has fewer.
+    part = {command: await service.getCharacteristic(COMMAND), state: await service.getCharacteristic(STATE), screen: await optional(SCREEN), secure: await optional(SECURE)};
+  };
+  const use = name => { if (!part || !part[name]) throw new Error('not connected'); return part[name]; };
+  // The first secure message makes the phone or computer ask for the code. Some of them
+  // drop the connection while pairing, so keep trying for a while.
+  const setup = async text => {
+    let told = false; const note = setTimeout(() => { told = true; $('status').textContent = "Look at Starbie's screen and type its 6-digit code here."; }, 700), until = Date.now() + 75000;
+    try { for (;;) { try { await inTurn(() => use('secure').writeValueWithResponse(encode(text))); break; } catch (e) { if (closing || Date.now() > until || /reject|cancel|not authorized/i.test(e.message)) throw new Error('pairing'); await pause(1500); } }
+      if (told && link === mineNow) { $('status').textContent = 'Connected by Bluetooth'; real.at = 0; }
+    } finally { clearTimeout(note); }
+  };
+  let mineNow = null;
+  const lost = async () => {
+    part = null; if (closing || link !== mineNow || !mineNow) return;
+    for (const ms of [500, 1500, 3000, 5000, 8000]) { $('status').textContent = 'Connection lost. Reconnecting…'; await pause(ms); if (closing || link !== mineNow) return; try { await reach(); $('status').textContent = 'Connected by Bluetooth'; real.at = 0; return; } catch (e) { /* try again */ } }
+    unlinked('Starbie went out of range or was switched off');
+  };
+  device.addEventListener('gattserverdisconnected', lost);
+  $('status').textContent = 'Connecting…';
+  for (let attempt = 1; !part; attempt++) { try { await reach(); } catch (e) { if (attempt === 3) { $('status').textContent = "Couldn't connect. Move closer and try again."; return; } await pause(800); } }
+  mineNow = {kind: 'bluetooth', setup: part.secure ? setup : null,
+    send: text => inTurn(() => use('command').writeValueWithResponse(encode(text))),
+    poll: () => inTurn(async () => { if (part) gotState(new TextDecoder().decode(await part.state.readValue())); }),
+    picture: part.screen && (() => inTurn(async () => { if (!part || !part.screen) return; const v = await part.screen.readValue(); gotPicture(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); })),
+    close: async () => { closing = true; device.gatt.disconnect(); }};
+  linked(mineNow);
 };
 
 $('usb').onclick = async () => {
@@ -434,7 +549,7 @@ $('usb').onclick = async () => {
     const send = text => writer.write(encode(text + '\n'));
     let arrived = () => {};
     const picture = async () => { const next = new Promise(done => { arrived = done; setTimeout(done, 1000); }); await send('screen'); await next; };
-    linked({kind: 'usb', send, picture, poll: () => send('state'), close: async () => { open = false; await reader.cancel(); }});
+    linked({kind: 'usb', send, setup: send, picture, poll: () => send('state'), close: async () => { open = false; await reader.cancel(); }});
     const decoder = new TextDecoder(); let rest = '', message = 'The USB cable was unplugged';
     try {
       for (;;) { const {value, done} = await reader.read(); if (done) break;
@@ -448,12 +563,14 @@ $('usb').onclick = async () => {
 $('disconnect').onclick = async () => { const old = link; if (!old) return; unlinked('Disconnected'); await old.close().catch(() => {}); };
 
 const EFFECT = {feed: [3, 2, 18], play: [12, -9, -5], pet: [7, 0, 0], nap: [1, 18, -4], shake: [5, -2, -1]};
+// For everything that only its owner may do.
+async function setUp(text) { try { await link.setup(text); return true; } catch (e) { $('status').textContent = e.message === 'pairing' ? "Pairing didn't work. Try again, and type the code from Starbie's screen." : "That didn't reach Starbie. Try again."; return false; } }
 async function send(text) { try { await link.send(text); } catch (e) { $('status').textContent = "That didn't reach Starbie. Try again."; } }
 // Starbie listens to one visitor every few seconds.
 let readyAt = 0;
 function cooldown() {
   if (Date.now() < readyAt) { $('status').textContent = 'Give it a few seconds…'; return false; }
-  readyAt = Date.now() + 4500; $('status').textContent = "Live: you're playing with the real Starbie!"; return true;
+  readyAt = Date.now() + 4500; for (const part of [document.querySelector('.keys'), $('lines'), $('say')]) { part.classList.add('wait'); setTimeout(() => part.classList.remove('wait'), 4500); } $('status').textContent = "Live: you're playing with the real one!"; return true;
 }
 function doAction(name) {
   if (act && act !== 'dizzy' && act !== 'nap') return;
@@ -463,12 +580,28 @@ function doAction(name) {
   start(name); show();
 }
 for (const key of document.querySelectorAll('.key')) key.onclick = () => doAction(key.dataset.do);
-$('say').onsubmit = e => { e.preventDefault(); if (link && link.kind === 'online') { if (cooldown()) { send('hi'); bubble = 'hi from the web!'; bubbleEnd = performance.now() + 5000; } return; } const words = $('words').value.trim(); if (!words) return; bubble = words; bubbleEnd = performance.now() + 8000; if (link) send('say ' + words); $('words').value = ''; };
-$('online').onchange = e => { pet.online = e.target.checked ? 1 : 0; pet.live = 0; send('online ' + pet.online); show(); };
+for (const button of document.querySelectorAll('[data-line]')) button.onclick = () => { if (link && !cooldown()) return; const line = button.dataset.line; if (link) send(line); bubble = LINES[line]; bubbleEnd = performance.now() + 5000; };
+for (const button of document.querySelectorAll('[data-react]')) button.onclick = () => { if (Date.now() - reactedAt < 300) return; reactedAt = Date.now(); if (online.socket && online.socket.readyState === 1) publish('react', button.dataset.react); else float(REACTIONS[button.dataset.react]); };
+$('say').onsubmit = e => { e.preventDefault();
+  if (petId) {
+    const words = plain($('words').value); if (!words) return;
+    if (!friendly(words)) { $('status').textContent = 'Keep it friendly! No links or phone numbers either.'; return; }
+    if (link && !cooldown()) return; if (link) send('say ' + words); bubble = words; bubbleEnd = performance.now() + 8000; $('words').value = ''; return;
+  } const words = $('words').value.trim(); if (!words) return; bubble = words; bubbleEnd = performance.now() + 8000; if (link) send('say ' + words); $('words').value = ''; };
+$('online').onchange = e => { pet.online = e.target.checked ? 1 : 0; pet.live = 0; setUp('online ' + pet.online); show(); };
 $('copy').onclick = async () => { $('shareLink').select(); await navigator.clipboard.writeText($('shareLink').value); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); };
-$('wifi').onsubmit = async e => { e.preventDefault(); if (!link || link.kind !== 'usb') return;
-  const clean = v => v.replace(/[\t\r\n]/g, ''); await send(['wifi', clean($('ssid').value), clean($('pass').value), clean($('city').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))].join('\t'));
-  $('pass').value = ''; pet.net = 1; show(); };
+$('wifi').onsubmit = async e => { e.preventDefault(); if (!link || !link.setup) return;
+  const clean = v => v.replace(/[\t\r\n]/g, ''); const saved = await setUp(['wifi', clean($('ssid').value), clean($('pass').value), clean($('city').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))].join('\t'));
+  if (saved) { $('pass').value = ''; pet.net = 1; } show(); };
+for (const field of document.querySelectorAll('[data-set]')) field.onchange = () => { const v = field.type === 'checkbox' ? +field.checked : +field.value; field.changed = Date.now(); pet[field.dataset.set] = v; send(field.dataset.set + ' ' + v); };
+for (const button of document.querySelectorAll('[data-press]')) {
+  let timer = 0; const press = extra => { if (link && link.setup) setUp('press ' + button.dataset.press + extra); };
+  button.onpointerdown = () => { clearTimeout(timer); timer = setTimeout(() => { timer = 0; press(' hold'); }, 600); };
+  button.onpointerup = () => { if (timer) { clearTimeout(timer); timer = 0; press(''); } };
+  button.onpointerleave = button.onpointercancel = () => { clearTimeout(timer); timer = 0; };
+  button.onclick = e => { if (!e.detail) press(''); };  // The keyboard.
+  button.oncontextmenu = e => e.preventDefault();
+}
 </script>
 </body>
 </html>
