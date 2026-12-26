@@ -119,3 +119,27 @@ The feed animation didn't make any sense, it was just a jump with no food, so no
 The LED only shows green right now, even when Starbie is sleepy and it should be blue. The LED and its resistors aren't soldered yet, they're just sitting in the holes, so it's probably loose pins again.
 
 Next I'll solder the LED with the proper 330 ohm resistors and check all the colours. The DHT11 goes in when it arrives. I also just found out that the ESP32 has WiFi, so that might be next.
+
+### Day 3 (Starbie Goes Online)
+
+**3h 35m**
+
+So the ESP32 has WiFi, and I had to use it. First I had to clip the tiny antenna on, and it just would not go in, but it finally clicked. Then I used Claude to help me make a website for Starbie, [starbie.senvor.dev](https://starbie.senvor.dev). I can connect to it with Bluetooth or USB and feed it, play with it and make it say stuff. It also shows the time and the weather now, and if it's raining outside, it rains on its screen too.
+
+Compiling on my potato PC took forever with all the WiFi stuff, so I made an installer with Claude that puts the code on Starbie straight from the browser. The first install finished, I unplugged it, plugged it back in, and the screen was just black. My PC kept connecting and disconnecting it every second too, I could hear the sound nonstop. Turns out the files were made for the wrong flash mode. Holding the tiny B button while plugging it in saved it.
+
+Then the next install got stuck on "Preparing installation" forever. I thought it was my internet, but the tool just waits forever if the USB freezes, and never tells you. So I threw it out and made my own that shows every step, and that one worked.
+
+After that I went a bit crazy with the features. The website now shows Starbie's real screen live:
+
+<img src="assets/day3-live-screen.webp" alt="The website showing Starbie's real screen live over USB" width="600" />
+
+It also has a tiny AI on the chip itself. You do a move 5 times, like a twist, and a small neural network learns it, and then that move feeds Starbie. No internet needed. Bluetooth can do everything too now, and it shows a 6-digit code on the screen the first time so nobody can steal my WiFi password.
+
+The best part is that anyone can play with my real Starbie from anywhere. But when I turned that on, it was just stuck on "Going online". My WiFi was fine, the clock and the weather were working. The chip was most likely running out of memory, cause WiFi, Bluetooth and an encrypted connection together need almost all of it. I switched to a lighter connection, and then it said "Live"!! I wrote "Senvor was here" from the website and it worked.
+
+<img src="assets/day3-visitor-page.webp" alt="The visitor page, live with the real Starbie" width="600" />
+
+Visitors get their own yellow page with a diary of everything people did to Starbie. You can [play with mine here](https://starbie.senvor.dev/?pet=f1c981a7) if it's plugged in.
+
+Next I'll solder the LED with the 330 ohm resistors and check the colours, and the DHT11 goes in when it arrives. Then Starbie is finally done.
