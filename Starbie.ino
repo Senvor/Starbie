@@ -129,7 +129,7 @@ const int MOVE_EXAMPLES = 5;        // How many times you show each move.
 const float MOVE_SURE_ENOUGH = 0.8f;  // Bigger is pickier, from 0 to 1.
 
 // --- Phone remote, clock and weather ---------------------------------------
-// The remote is a web page: https://starbie.senvor.dev/?remote. It uses Bluetooth on a
+// The remote is a web page: https://starbie.senvor.dev. It uses Bluetooth on a
 // phone and the USB cable on a computer. Wi-Fi is only for the clock and the
 // weather. You type its password into that page over USB, and it is saved on the
 // board, so it must never be written in this file.

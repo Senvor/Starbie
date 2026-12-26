@@ -17,12 +17,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <script>
-// The Starbie that everyone meets at the plain address: its id, from "Your link".
-const MAIN_PET = 'f1c981a7';
-// One file, two pages: visitors who follow a link only get to play. Its owner gets
-// the remote, which is always at ?remote.
-const query = new URLSearchParams(location.search), wantedPet = query.get('pet') || MAIN_PET;
-const petId = !query.has('remote') && /^[0-9a-f]{8}$/.test(wantedPet) ? wantedPet : '';
+// One file, two pages: a share link (?pet=...) opens the page for visitors, who only
+// get to play. The plain address is the remote for its owner.
+const query = new URLSearchParams(location.search), wantedPet = query.get('pet') || '';
+const petId = /^[0-9a-f]{8}$/.test(wantedPet) ? wantedPet : '';
 if (petId) { document.documentElement.classList.add('visit'); document.title = 'Play with Starbie'; document.querySelector('meta[name=theme-color]').content = '#ffc928'; }
 </script>
 <style>
@@ -209,7 +207,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   <p class="owner">Built one yourself? <a href="install/">Install the code from your browser</a>.</p>
   <p class="owner">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>.</p></div>
 </section>
-<footer class="visitor"><p>Is this your Starbie? <a href="?remote">Open its remote</a>.</p></footer>
+<footer class="visitor"><p>Is this your Starbie? <a href="./">Open its remote</a>.</p></footer>
 </main>
 
 <script>
@@ -502,7 +500,7 @@ function meetOnline() {
 function visitorMode(on) { document.documentElement.classList.toggle('live', on); }
 if (petId) { $('lines').after($('say')); $('words').placeholder = 'Or write your own'; $('words').setAttribute('aria-label', 'Your own message, up to 20 letters'); document.querySelector('header').insertBefore($('status'), $('crowd')); countCrowd(); setInterval(() => { countCrowd(); showNews(); }, 5000); setInterval(sayHere, 20000); $('status').textContent = 'Looking for the real Starbie…'; openOnline(); setTimeout(() => { if (!link && !online.live) lostOnline(); }, 20000); setInterval(() => { if (online.live && Date.now() - online.seen > 45000) lostOnline(); }, 5000); }
 // Inside another page's frame the browser blocks both, so open the real page instead.
-const framed = () => window.top !== window.self && !!window.open('https://starbie.senvor.dev/?remote', '_blank');
+const framed = () => window.top !== window.self && !!window.open('https://starbie.senvor.dev/', '_blank');
 
 $('bluetooth').onclick = async () => {
   if (framed()) return;

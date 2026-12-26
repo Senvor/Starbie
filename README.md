@@ -8,7 +8,7 @@ A star-shaped PCB pet you tilt, shake and feed, with an OLED face, a mood LED an
 
 ![Hackatime](https://hackatime.hackclub.com/api/v1/badge/U0B4TE3MN1G/Senvor/Starbie)
 
-**[Play with mine](https://starbie.senvor.dev/)** · **[Remote](https://starbie.senvor.dev/?remote)** · **[Install](https://starbie.senvor.dev/install/)** · **[About](https://senvor.dev/projects/starbie/)**
+**[Play with mine](https://starbie.senvor.dev/?pet=f1c981a7)** · **[Remote](https://starbie.senvor.dev/)** · **[Install](https://starbie.senvor.dev/install/)** · **[About](https://senvor.dev/projects/starbie/)**
 
 <img src="assets/render.png" alt="Starbie 3D render with all parts mounted" width="800" />
 
@@ -109,7 +109,7 @@ Every menu action gives 2 XP and every star you catch gives 1 XP. Each level tak
 
 Starbie can learn moves that you make up, with a tiny neural network that runs and learns on the ESP32-C3 itself.
 
-1. Open the menu, tilt to an action and **hold Button 1**. You can also start from the [remote page](https://starbie.senvor.dev/?remote).
+1. Open the menu, tilt to an action and **hold Button 1**. You can also start from the [remote page](https://starbie.senvor.dev).
 2. Hold still for a moment, then do your move. Do it 5 times, and stop after each one.
 3. Wait a few seconds while it learns. From then on, doing that move on the pet screen does that action.
 
@@ -128,7 +128,7 @@ Each action can have one move, of up to 2 seconds. The motion sensor's accelerat
 
 ### Phone remote, clock and weather
 
-[starbie.senvor.dev/?remote](https://starbie.senvor.dev/?remote) is a remote for Starbie. Without `?remote`, visitors meet my own Starbie. The page is in the `docs` folder and needs no server or account. You can also [install the ready-made code](https://starbie.senvor.dev/install/) from Chrome or Edge on a computer, without the Arduino IDE.
+[starbie.senvor.dev](https://starbie.senvor.dev) is a remote for Starbie. The page is in the `docs` folder and needs no server or account. You can also [install the ready-made code](https://starbie.senvor.dev/install/) from Chrome or Edge on a computer, without the Arduino IDE.
 
 - **On an Android phone**, open it in Chrome and connect by Bluetooth. You can feed, pet, play, shake and make Starbie say something.
 - **On a computer**, open it in Chrome or Edge and connect by USB. Close the Arduino Serial Monitor first, since only one program can use the port.
