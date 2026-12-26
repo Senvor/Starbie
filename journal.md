@@ -66,19 +66,13 @@ Once they show up, I'll solder everything in, push the code and test if everythi
 
 **5h 45m**
 
-**Getting the firmware on**
-
 Last time I plugged the board in and nothing happened, cause there was no firmware on it. So I started by installing the Arduino IDE, the ESP32 board package and all the libraries (GFX, SSD1306, MPU6050 and DHT). I used Claude to help me with the setup. The ESP32 package alone took forever cause it unpacks a ton of files and my PC is a literal potato. It got stuck a few times, my mom closed the PC in the middle of the install, the lock screen froze so I had to restart it, and later it even died from low battery lol.
 
 After all that I selected the XIAO_ESP32C3 board, checked that USB CDC On Boot was enabled and hit upload. The first compile took like 20 minutes, but it finally uploaded and the serial monitor said "MPU6050 not found", which means the code was actually running on the XIAO!
 
-**Testing without solder (didn't work)**
-
 I wanted to test everything with just the pin headers first. I put the XIAO, OLED and MPU6050 on the PCB and plugged it in, but the display was completely blank. Turns out loose pins barely touch the holes, so there was no way around it, I had to solder.
 
 <img src="assets/day2-before-soldering.jpg" alt="Modules sitting on the PCB before soldering" width="500" />
-
-**Soldering**
 
 I started with the MPU6050. You have to heat the pin and the ring together and then feed the solder in, not melt it on the iron. My joints came out a lil round, and I also learned that you should not sit right above the solder smoke.
 
@@ -88,8 +82,6 @@ Then I went for the OLED, and that one was a whole fight. The 2nd pin (VDD) wasn
 
 <img src="assets/day2-soldered-oled.jpg" alt="Soldered OLED" width="500" />
 
-**Debugging the display**
-
 I put everything back on the PCB, plugged it in, and the display was STILL not turning on. I seriously thought it was dead. I also got confused cause the board says SCL and the display says SCK, but it's just two names for the same pin. We checked the pins in the code and the traces in the PCB file too, and both were fine.
 
 I don't have any jumper wires to test the display separately, so Claude helped me upload a small test program. It looks for the display and the MPU6050 every second, prints the result on my PC and lights up the whole screen if it finds the display. While it was running I pressed the modules sideways against the PCB, and the connection kept cutting in and out. Then the light on the MPU6050 turned on, and after that the display lit up too!!
@@ -98,10 +90,4 @@ I don't have any jumper wires to test the display separately, so Claude helped m
 
 So all three modules work, and it was just the loose connection between the headers and the PCB the whole time.
 
-**What's next**
-
-- Touch up the SCL joint on the MPU6050, it looks a bit weak
-- Solder the modules to the PCB from underneath
-- Put the Starbie firmware back on and fix the tilt directions if needed, since the MPU6050 is mounted upside down
-- Add the two switches
-- Solder the RGB LED and the DHT11 once the 330 ohm resistors and the sensor arrive
+Next I'll touch up the SCL joint on the MPU6050 since it looks a bit weak, and solder the modules to the PCB from underneath. Then I'll put the Starbie firmware back on, fix the tilt directions if needed (the MPU6050 is mounted upside down) and add the two switches. The RGB LED and the DHT11 will have to wait until the 330 ohm resistors and the sensor arrive.
