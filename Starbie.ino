@@ -7,7 +7,6 @@
   Install these libraries with Sketch > Include Library > Manage Libraries:
     - Adafruit GFX Library
     - Adafruit SSD1306
-    - Adafruit MPU6050
     - DHT sensor library
   Arduino IDE will offer to install their dependencies too. Click Install All.
 */
@@ -15,7 +14,6 @@
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
-#include <Adafruit_MPU6050.h>
 #include <DHT.h>
 #include <Preferences.h>
 #include <math.h>
@@ -40,7 +38,7 @@ const bool USE_DHT11 = true;
 // Most parts use these addresses. Only change them if an I2C scanner says
 // your part is different (common OLED alternative: 0x3D).
 const uint8_t OLED_ADDRESS = 0x3C;
-const uint8_t MPU6050_ADDRESS = 0x68;
+// The MPU6050 needs no setting: both of its addresses (0x68, 0x69) are tried.
 
 // --- Starting stats -------------------------------------------------------
 // Stats are 0 to 100. They only change when you select an action or shake
@@ -185,12 +183,14 @@ const int MENU_BALL_X_RANGE = 37;
 const int MENU_BALL_Y_RANGE = 22;
 const uint16_t BUTTON_DEBOUNCE_MS = 30;
 const uint16_t MPU_READ_INTERVAL_MS = 30;
+const uint16_t MPU_RETRY_INTERVAL_MS = 2000;
+const uint8_t MPU_MAX_FAILED_READS = 5;
+const float MPU_COUNTS_PER_G = 4096.0f;  // At the plus or minus 8 g range.
 const uint16_t DHT_READ_INTERVAL_MS = 2200;
 const uint16_t SHAKE_COOLDOWN_MS = 650;
 const float STANDARD_GRAVITY = 9.80665f;
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
-Adafruit_MPU6050 mpu;
 DHT dht(DHT_PIN, DHT11);
 Preferences preferences;
 
@@ -246,6 +246,9 @@ ButtonState buttonTwo = {BUTTON_TWO_PIN, HIGH, HIGH, 0, 0, true};
 View currentView = PET_VIEW;
 
 bool mpuFound = false;
+uint8_t mpuAddress = 0;
+uint8_t mpuFailedReads = 0;
+uint32_t lastMpuSearchAt = 0;
 bool dhtFound = false;
 float accelerationX = 0.0f;
 float accelerationY = 0.0f;
@@ -414,19 +417,84 @@ void updateRgbLed() {
   }
 }
 
+// Starbie talks to the motion sensor directly instead of using a library.
+// Many GY-521 boards carry a compatible chip with a different ID number, and
+// libraries that check the ID refuse to use those.
+bool writeMpuRegister(uint8_t reg, uint8_t value) {
+  Wire.beginTransmission(mpuAddress);
+  Wire.write(reg);
+  Wire.write(value);
+  return Wire.endTransmission() == 0;
+}
+
+bool readMpuRegisters(uint8_t reg, uint8_t *data, uint8_t count) {
+  Wire.beginTransmission(mpuAddress);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) {
+    return false;
+  }
+  if (Wire.requestFrom(mpuAddress, static_cast<size_t>(count)) != count) {
+    return false;
+  }
+  for (uint8_t i = 0; i < count; i++) {
+    data[i] = Wire.read();
+  }
+  return true;
+}
+
+void findMpu() {
+  lastMpuSearchAt = millis();
+  mpuFound = false;
+  const uint8_t addresses[] = {0x68, 0x69};
+  for (uint8_t address : addresses) {
+    mpuAddress = address;
+    if (!writeMpuRegister(0x6B, 0x00)) {  // Wake the sensor up.
+      continue;
+    }
+    delay(10);
+    writeMpuRegister(0x1A, 0x04);  // Smooth out small vibrations.
+    writeMpuRegister(0x1C, 0x10);  // Measure up to plus or minus 8 g.
+    uint8_t chipId = 0;
+    readMpuRegisters(0x75, &chipId, 1);
+    Serial.printf("Motion sensor at 0x%02X, chip ID 0x%02X\n", address, chipId);
+    mpuFound = true;
+    mpuFailedReads = 0;
+    return;
+  }
+  Serial.println("No motion sensor on 0x68 or 0x69. Check VCC, GND, SDA and SCL.");
+}
+
 void updateMpu() {
-  if (!mpuFound || millis() - lastMpuReadAt < MPU_READ_INTERVAL_MS) {
+  if (!mpuFound) {
+    if (millis() - lastMpuSearchAt >= MPU_RETRY_INTERVAL_MS) {
+      findMpu();
+    }
+    return;
+  }
+  if (millis() - lastMpuReadAt < MPU_READ_INTERVAL_MS) {
     return;
   }
   lastMpuReadAt = millis();
 
-  sensors_event_t acceleration;
-  sensors_event_t gyro;
-  sensors_event_t sensorTemperature;
-  mpu.getEvent(&acceleration, &gyro, &sensorTemperature);
-  accelerationX = acceleration.acceleration.x;
-  accelerationY = acceleration.acceleration.y;
-  accelerationZ = acceleration.acceleration.z;
+  uint8_t data[6];
+  bool readWorked = readMpuRegisters(0x3B, data, sizeof(data));
+  if (readWorked) {
+    const int16_t rawX = static_cast<int16_t>((data[0] << 8) | data[1]);
+    const int16_t rawY = static_cast<int16_t>((data[2] << 8) | data[3]);
+    const int16_t rawZ = static_cast<int16_t>((data[4] << 8) | data[5]);
+    // Gravity is always there, so three zeros mean the sensor is asleep.
+    readWorked = rawX != 0 || rawY != 0 || rawZ != 0;
+    if (readWorked) {
+      accelerationX = rawX / MPU_COUNTS_PER_G * STANDARD_GRAVITY;
+      accelerationY = rawY / MPU_COUNTS_PER_G * STANDARD_GRAVITY;
+      accelerationZ = rawZ / MPU_COUNTS_PER_G * STANDARD_GRAVITY;
+    }
+  }
+  if (readWorked) {
+    mpuFailedReads = 0;
+  } else if (++mpuFailedReads >= MPU_MAX_FAILED_READS) {
+    findMpu();  // It reset or came loose. Set it up again.
+  }
 }
 
 void updateDht() {
@@ -1075,6 +1143,8 @@ void drawGame() {
   if (!mpuFound) {
     display.setCursor(22, 28);
     display.print("NO TILT SENSOR");
+    display.setCursor(16, 40);
+    display.print("CHECK MPU SOLDER");
   }
   drawSparkle(static_cast<int>(starX), static_cast<int>(starY));
   display.drawCircle(static_cast<int>(starX), static_cast<int>(starY), 1, SSD1306_WHITE);
@@ -1150,14 +1220,7 @@ void setup() {
   display.setRotation(SCREEN_ROTATION);
   applyBrightness();
 
-  mpuFound = mpu.begin(MPU6050_ADDRESS, &Wire);
-  if (mpuFound) {
-    mpu.setAccelerometerRange(MPU6050_RANGE_8_G);
-    mpu.setGyroRange(MPU6050_RANGE_500_DEG);
-    mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
-  } else {
-    Serial.println("MPU6050 not found. The menu will not move until it is connected.");
-  }
+  findMpu();
 
   if (USE_DHT11) {
     dht.begin();

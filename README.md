@@ -78,7 +78,7 @@ The firmware is written for the XIAO ESP32-C3 and handles Starbie's sensors, dis
 | LED green | D6 | 21 |
 | LED blue | D7 | 20 |
 
-The RGB LED is common anode (tied to 3.3V), so the firmware drives a colour LOW to turn it on. The OLED is expected at I2C address `0x3C` and the MPU6050 at `0x68`.
+The RGB LED is common anode (tied to 3.3V), so the firmware drives a colour LOW to turn it on. The OLED is expected at I2C address `0x3C` and the MPU6050 at `0x68` or `0x69`. The firmware reads the MPU6050 directly, so boards with a compatible clone chip work too.
 
 ### Controls
 
@@ -163,7 +163,6 @@ The firmware is one file, `Starbie.ino`.
 2. Install these libraries from **Sketch > Include Library > Manage Libraries** (click **Install All** when it asks about dependencies):
    - Adafruit GFX Library
    - Adafruit SSD1306
-   - Adafruit MPU6050
    - DHT sensor library
 3. Change anything you want in the **BEGINNER SETTINGS** section at the top (pins, starting stats, tilt directions, the pet sprite).
 4. Upload.
@@ -199,7 +198,7 @@ Also in [BOM.csv](BOM.csv). Grouped by supplier. Subtotals exclude shipping. Sta
 - **Robu** - PCB fabrication quote and preview
 - **Arduino (C++)** - the firmware
 - **Seeed XIAO ESP32-C3** - the brain
-- **Adafruit GFX / SSD1306 / MPU6050 + DHT sensor library** - display and sensor drivers
+- **Adafruit GFX / SSD1306 + DHT sensor library** - display and sensor drivers
 - **Preferences (ESP32)** - saving the pet's stats to flash
 
 ## Project Structure
