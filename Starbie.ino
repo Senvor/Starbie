@@ -55,9 +55,9 @@ const bool RESET_SAVED_PET_ON_BOOT = false;
 // The last word controls the matching little visual reaction.
 enum PetReaction {
   NAP_REACTION,
-  JUMP_REACTION,
-  HEART_REACTION,
-  RUN_REACTION,
+  CHASE_REACTION,
+  EAT_REACTION,
+  PAT_REACTION,
 };
 
 struct MenuItem {
@@ -69,10 +69,10 @@ struct MenuItem {
 };
 
 const MenuItem MENU_ITEMS[] = {
-  {"NAP",   1,  18, -4, NAP_REACTION},   // top: sleep and emit Zs
-  {"PLAY", 12, -9, -5, RUN_REACTION},    // right: two fast laps + hearts
-  {"FEED",  3,  2,  18, JUMP_REACTION},  // bottom: wiggle and jump
-  {"PET",   7,  0,  0, HEART_REACTION},  // left: jump and emit hearts
+  {"NAP",   1,  18, -4, NAP_REACTION},   // top: yawn, then sleep under a blanket
+  {"PLAY", 12, -9, -5, CHASE_REACTION},  // right: chase a ball
+  {"FEED",  3,  2,  18, EAT_REACTION},   // bottom: eat a cookie
+  {"PET",   7,  0,  0, PAT_REACTION},   // left: get patted on the head
 };
 const int MENU_ITEM_COUNT = sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0]);
 
@@ -121,16 +121,37 @@ const uint32_t NEEDS_INTERVAL_MS = 5UL * 60UL * 1000UL;
 const int PET_SPRITE_WIDTH = 32;
 const int PET_SPRITE_HEIGHT = 32;
 
-// The pet wanders unless it is asleep. A non-nap action does a tiny shake,
-// then a jump, except PLAY which runs two fast laps.
+// The pet wanders around and stops now and then. NAP, PLAY, FEED and PET each
+// have their own little scene; these are the times that make up each one.
 const uint16_t PET_WALK_PIXEL_MS = 70;
-const uint16_t PET_PRE_JUMP_MS = 230;
-const uint16_t PET_JUMP_MS = 430;
-const int PET_JUMP_HEIGHT = 16;
-const uint32_t NAP_DURATION_MS = 48000;  // 48 seconds: four times the old nap.
-const uint16_t HEARTS_DURATION_MS = 1600;
-const uint16_t PLAY_LAP_MS = 800;
-const uint8_t PLAY_LAP_COUNT = 2;
+const uint16_t PET_HOP_MS = 450;
+const int PET_HOP_HEIGHT = 12;
+
+// --- Shake physics --------------------------------------------------------
+// A shake throws Starbie around the screen. The pull on it comes from the real
+// motion sensor, so it falls towards whichever side you hold downwards.
+const float PHYSICS_STRENGTH = 55.0f;     // Bigger makes every shake wilder.
+const float PHYSICS_FLOOR_PULL = 3.0f;    // Lets it land when the board is flat.
+const float PHYSICS_BOUNCE = 0.72f;       // 0 is a sandbag, 1 is a rubber ball.
+const float PHYSICS_MAX_SPEED = 420.0f;   // Pixels per second.
+const uint16_t TUMBLE_MIN_MS = 1200;      // Keeps tumbling this long after a shake...
+const uint16_t TUMBLE_MAX_MS = 4000;      // ...and never longer than this.
+const uint16_t TUMBLE_LAND_MS = 350;      // Getting back on its feet.
+const uint16_t DIZZY_MS = 1800;
+
+const uint32_t NAP_DURATION_MS = 48000;
+const uint16_t NAP_YAWN_MS = 1100;
+
+const uint16_t COOKIE_DROP_MS = 700;     // The cookie falls and bounces.
+const uint16_t COOKIE_BITE_MS = 600;
+const uint8_t COOKIE_BITES = 4;
+const uint16_t COOKIE_HAPPY_MS = 1000;
+
+const uint16_t BALL_CHASE_MS = 3200;
+const uint16_t BALL_HEADER_MS = 1500;    // Bouncing the ball on its head.
+const float BALL_CHASE_SPEED = 0.1f;     // Pixels per millisecond.
+
+const uint16_t PAT_DURATION_MS = 3200;
 
 // Each byte stores eight pixels, left to right. This is only the body, the ear
 // and the flower. The eyes, mouth and feet are drawn by drawPetFace() and
@@ -182,7 +203,7 @@ const int MENU_ITEM_Y[] = {12, 32, 53, 32};
 const int MENU_BALL_X_RANGE = 37;
 const int MENU_BALL_Y_RANGE = 22;
 const uint16_t BUTTON_DEBOUNCE_MS = 30;
-const uint16_t MPU_READ_INTERVAL_MS = 30;
+const uint16_t MPU_READ_INTERVAL_MS = 10;
 const uint16_t MPU_RETRY_INTERVAL_MS = 2000;
 const uint8_t MPU_MAX_FAILED_READS = 5;
 const float MPU_COUNTS_PER_G = 4096.0f;  // At the plus or minus 8 g range.
@@ -190,7 +211,7 @@ const uint16_t DHT_READ_INTERVAL_MS = 2200;
 const uint16_t SHAKE_COOLDOWN_MS = 650;
 const float STANDARD_GRAVITY = 9.80665f;
 
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
 DHT dht(DHT_PIN, DHT11);
 Preferences preferences;
 
@@ -263,14 +284,44 @@ int selectedMenuItem = -1;
 uint32_t lastMpuReadAt = 0;
 uint32_t lastDhtReadAt = 0;
 uint32_t lastShakeAt = 0;
-uint32_t shakeAnimationEndsAt = 0;
-uint32_t petJumpStartedAt = 0;
+float frameMs = 25.0f;             // How long the last frame took.
+float ledColor[3] = {0, 0, 0};     // Red, green and blue, 0 to 255.
+uint32_t petHopStartedAt = 0;
 uint32_t nappingUntil = 0;
-uint32_t heartAnimationEndsAt = 0;
-uint32_t playRunStartedAt = 0;
-int nappingPetX = 0;
-int lastPetX = 0;
-int petFacing = 1;  // 1 looks right, -1 looks left.
+PetReaction scene = NAP_REACTION;  // Which scene is playing...
+uint32_t sceneStartedAt = 0;       // ...and since when. 0 means no scene.
+int petX = 48;                     // Left edge of the pet.
+int petFacing = 1;                 // 1 looks right, -1 looks left.
+int walkDirection = 1;
+int lastDrawnPetX = 48;
+uint32_t lastWalkAt = 0;
+uint32_t pauseStartsAt = 6000;
+uint32_t pauseEndsAt = 8000;
+
+// Shake physics. The pet is a ball with its centre at (tumbleX, tumbleY).
+const float TUMBLE_RADIUS = 14.0f;
+bool tumbling = false;
+float tumbleX = 0.0f;
+float tumbleY = 0.0f;
+float tumbleSpeedX = 0.0f;          // Pixels per second.
+float tumbleSpeedY = 0.0f;
+float tumbleAngle = 0.0f;           // Radians.
+float tumbleSpin = 0.0f;            // Radians per second.
+int bonkCount = 0;
+uint32_t lastBonkAt = 0;
+uint32_t landingStartedAt = 0;
+uint32_t dizzyUntil = 0;
+
+struct Spark {
+  float x;
+  float y;
+  float speedX;
+  float speedY;
+  uint32_t endsAt;
+};
+const int SPARK_COUNT = 16;
+Spark sparks[SPARK_COUNT];
+int nextSpark = 0;
 
 Settings settings = {2, 2, 0, 1};  // MAX brightness, 5 min sleep, no needs, light on
 int selectedSetting = 0;
@@ -294,7 +345,7 @@ float starY = 0.0f;
 const int BASKET_WIDTH = 24;
 const int BASKET_Y = 58;
 
-int petWalkingX(uint32_t now);
+bool isNapping();
 
 int keepInRange(int value, int smallest, int largest) {
   return constrain(value, smallest, largest);
@@ -395,26 +446,68 @@ ButtonEvent readButton(ButtonState &button) {
   return NO_EVENT;
 }
 
-// This RGB LED has its common anode connected to 3.3V.
-// Therefore, LOW turns a colour ON and HIGH turns it OFF.
-void setRgbLed(bool redOn, bool greenOn, bool blueOn) {
-  digitalWrite(LED_RED_PIN, redOn ? LOW : HIGH);
-  digitalWrite(LED_GREEN_PIN, greenOn ? LOW : HIGH);
-  digitalWrite(LED_BLUE_PIN, blueOn ? LOW : HIGH);
+// This RGB LED has its common anode connected to 3.3V, so 0 is fully ON and
+// 255 is OFF. That is why every value is turned around here.
+void setRgbLed(float red, float green, float blue) {
+  analogWrite(LED_RED_PIN, 255 - static_cast<int>(red));
+  analogWrite(LED_GREEN_PIN, 255 - static_cast<int>(green));
+  analogWrite(LED_BLUE_PIN, 255 - static_cast<int>(blue));
+}
+
+// One channel of a rainbow. Position goes round and round from 0 to 1.
+float rainbow(float position) {
+  position -= floorf(position);
+  return constrain(fabsf(position * 6.0f - 3.0f) - 1.0f, 0.0f, 1.0f) * 255.0f;
 }
 
 void updateRgbLed() {
   if (screenAsleep || !settings.moodLight) {
-    setRgbLed(false, false, false);
-  } else if (pet.fullness <= 25) {
-    setRgbLed(true, true, false);   // Yellow: hungry
-  } else if (pet.energy <= 25) {
-    setRgbLed(false, false, true);  // Blue: tired
-  } else if (pet.joy <= 25) {
-    setRgbLed(true, false, false);  // Red: needs play
-  } else {
-    setRgbLed(false, true, false);  // Green: happy
+    ledColor[0] = ledColor[1] = ledColor[2] = 0.0f;
+    setRgbLed(0, 0, 0);
+    return;
   }
+
+  const uint32_t now = millis();
+  const float breath = 0.65f + 0.35f * sinf(now / 900.0f);
+  float target[3] = {0.0f, 255.0f * breath, 0.0f};  // Green: happy
+  if (tumbling && now - lastBonkAt < 120) {
+    // Every bonk flashes the next colour of the rainbow straight away.
+    const float hue = bonkCount * 0.17f;
+    for (int i = 0; i < 3; i++) {
+      ledColor[i] = target[i] = rainbow(hue - i / 3.0f);
+    }
+  } else if (tumbling || now < levelUpEndsAt || currentView == GAME_VIEW ||
+             (sceneStartedAt != 0 && scene == CHASE_REACTION)) {
+    for (int i = 0; i < 3; i++) {
+      target[i] = rainbow(now / 1500.0f - i / 3.0f);
+    }
+  } else if (isNapping()) {
+    target[0] = 20.0f * breath;   // Dim purple night light
+    target[1] = 0.0f;
+    target[2] = 70.0f * breath;
+  } else if (sceneStartedAt != 0 && scene == EAT_REACTION) {
+    target[0] = 255.0f;           // Orange: yum
+    target[1] = 90.0f;
+  } else if (sceneStartedAt != 0) {
+    target[0] = 255.0f;           // Pink: loved
+    target[1] = 40.0f;
+    target[2] = 120.0f;
+  } else if (pet.fullness <= 25) {
+    target[0] = 255.0f * breath;  // Yellow: hungry
+    target[1] = 160.0f * breath;
+  } else if (pet.energy <= 25) {
+    target[1] = 0.0f;             // Blue: tired
+    target[2] = 255.0f * breath;
+  } else if (pet.joy <= 25) {
+    target[0] = 255.0f * breath;  // Red: needs play
+    target[1] = 0.0f;
+  }
+
+  const float blend = min(1.0f, frameMs / 150.0f);  // Fade between colours.
+  for (int i = 0; i < 3; i++) {
+    ledColor[i] += (target[i] - ledColor[i]) * blend;
+  }
+  setRgbLed(ledColor[0], ledColor[1], ledColor[2]);
 }
 
 // Starbie talks to the motion sensor directly instead of using a library.
@@ -513,40 +606,61 @@ void updateDht() {
   }
 }
 
-int petWalkingX(uint32_t now) {
-  const int farthestX = SCREEN_WIDTH - PET_SPRITE_WIDTH;
-  const uint32_t roundTrip = static_cast<uint32_t>(farthestX) * 2;
-  const uint32_t step = (now / PET_WALK_PIXEL_MS) % roundTrip;
-  return step <= farthestX ? step : roundTrip - step;
-}
-
-uint32_t playRunDuration() {
-  return static_cast<uint32_t>(PLAY_LAP_MS) * PLAY_LAP_COUNT;
-}
+const int PET_FARTHEST_X = SCREEN_WIDTH - PET_SPRITE_WIDTH;
 
 bool isNapping() {
   return nappingUntil != 0 && millis() < nappingUntil;
 }
 
-bool isPlaying() {
-  return playRunStartedAt != 0 && millis() - playRunStartedAt < playRunDuration();
-}
-
-int playRunX(uint32_t now) {
-  const int farthestX = SCREEN_WIDTH - PET_SPRITE_WIDTH;
-  const uint32_t lapAge = (now - playRunStartedAt) % PLAY_LAP_MS;
-  const float progress = static_cast<float>(lapAge) / PLAY_LAP_MS;
-  return progress < 0.5f ? static_cast<int>(progress * 2.0f * farthestX)
-                         : static_cast<int>((1.0f - progress) * 2.0f * farthestX);
+uint32_t sceneDuration() {
+  if (scene == EAT_REACTION) {
+    return COOKIE_DROP_MS + static_cast<uint32_t>(COOKIE_BITE_MS) * COOKIE_BITES + COOKIE_HAPPY_MS;
+  }
+  if (scene == CHASE_REACTION) {
+    return BALL_CHASE_MS + BALL_HEADER_MS;
+  }
+  return PAT_DURATION_MS;
 }
 
 void updatePetTimers() {
+  const uint32_t now = millis();
   if (nappingUntil != 0 && !isNapping()) {
     nappingUntil = 0;  // The pet wakes naturally when its nap time is over.
+    petHopStartedAt = now;
   }
-  if (playRunStartedAt != 0 && !isPlaying()) {
-    playRunStartedAt = 0;  // PLAY is exactly two left-to-right-to-left laps.
+  if (sceneStartedAt != 0 && now - sceneStartedAt >= sceneDuration()) {
+    sceneStartedAt = 0;
+    petX = lastDrawnPetX;  // Carry on walking from where the scene ended.
+    walkDirection = petFacing;
+    lastWalkAt = now;
   }
+}
+
+// Walks one pixel at a time, turns around at the edges, and sometimes stops to
+// look around. Returns true while the pet is really moving.
+bool updateWalk(uint32_t now) {
+  if (now >= pauseEndsAt) {
+    pauseStartsAt = now + random(4000, 9000);
+    pauseEndsAt = pauseStartsAt + random(1500, 3000);
+  }
+  if (now >= pauseStartsAt) {
+    const bool lookBack = now - pauseStartsAt > 500 && now + 400 < pauseEndsAt;
+    petFacing = lookBack ? -walkDirection : walkDirection;
+    lastWalkAt = now;
+    return false;
+  }
+  if (now - lastWalkAt > 500) {
+    lastWalkAt = now;  // Another screen was open. Do not catch up in one jump.
+  }
+  while (now - lastWalkAt >= PET_WALK_PIXEL_MS) {
+    lastWalkAt += PET_WALK_PIXEL_MS;
+    if (petX + walkDirection < 0 || petX + walkDirection > PET_FARTHEST_X) {
+      walkDirection = -walkDirection;
+    }
+    petX += walkDirection;
+  }
+  petFacing = walkDirection;
+  return true;
 }
 
 // While the menu is open, the MPU6050 acts like a tiny air mouse. The position
@@ -571,9 +685,10 @@ void updateMenuBall() {
   const float targetX = MENU_CENTER_X + (xTilt / MENU_TILT_LIMIT) * MENU_BALL_X_RANGE;
   const float targetY = MENU_CENTER_Y + (yTilt / MENU_TILT_LIMIT) * MENU_BALL_Y_RANGE;
 
+  const float follow = min(1.0f, frameMs * 0.005f);
   // This small amount of smoothing makes the ball feel less jittery.
-  menuBallX += (targetX - menuBallX) * 0.20f;
-  menuBallY += (targetY - menuBallY) * 0.20f;
+  menuBallX += (targetX - menuBallX) * follow;
+  menuBallY += (targetY - menuBallY) * follow;
 
   // The menu has four full sectors, not four tiny targets. Any tilt direction
   // past the center dead zone selects its matching top/right/bottom/left action.
@@ -583,6 +698,118 @@ void updateMenuBall() {
     selectedMenuItem = xTilt > 0.0f ? 1 : 3;  // right or left
   } else {
     selectedMenuItem = yTilt > 0.0f ? 2 : 0;  // bottom or top
+  }
+}
+
+void stopTumble() {
+  if (tumbling) {
+    tumbling = false;
+    petX = constrain(static_cast<int>(tumbleX) - 16, 0, PET_FARTHEST_X);
+    lastWalkAt = millis();
+  }
+}
+
+void startTumble() {
+  if (tumbling) {
+    landingStartedAt = 0;  // Shaken again while getting up.
+    return;
+  }
+  if (sceneStartedAt != 0) {
+    petX = lastDrawnPetX;
+    sceneStartedAt = 0;
+  }
+  petHopStartedAt = 0;
+  tumbling = true;
+  tumbleX = petX + 16;
+  tumbleY = SCREEN_HEIGHT - 16;
+  tumbleSpeedX = random(-120, 121);
+  tumbleSpeedY = -200.0f;  // A little kick off the floor.
+  tumbleAngle = 0.0f;
+  tumbleSpin = 0.0f;
+  bonkCount = 0;
+  landingStartedAt = 0;
+}
+
+void bonk(float wallX, float wallY, float impact) {
+  if (impact < 60.0f) {
+    return;  // Just resting or rolling along the wall.
+  }
+  bonkCount++;
+  lastBonkAt = millis();
+  for (int i = 0; i < 4; i++) {
+    Spark &spark = sparks[nextSpark];
+    nextSpark = (nextSpark + 1) % SPARK_COUNT;
+    spark.x = wallX;
+    spark.y = wallY;
+    spark.speedX = random(-90, 91);
+    spark.speedY = random(-90, 91);
+    spark.endsAt = lastBonkAt + 350;
+  }
+}
+
+// Bounces off a wall. "into" is the speed towards the wall and "along" the
+// speed beside it. Rubbing along the wall is what makes Starbie spin.
+void bounce(float &into, float &along, float spinDirection) {
+  const float slip = along - spinDirection * tumbleSpin * TUMBLE_RADIUS;
+  along -= slip * 0.25f;
+  tumbleSpin += spinDirection * slip * 0.5f / TUMBLE_RADIUS;
+  into *= -PHYSICS_BOUNCE;
+}
+
+void stepTumble(float seconds) {
+  tumbleSpeedX += accelerationX * MENU_X_DIRECTION * PHYSICS_STRENGTH * seconds;
+  tumbleSpeedY += (accelerationY * MENU_Y_DIRECTION + PHYSICS_FLOOR_PULL) *
+                  PHYSICS_STRENGTH * seconds;
+  tumbleSpeedX = constrain(tumbleSpeedX, -PHYSICS_MAX_SPEED, PHYSICS_MAX_SPEED);
+  tumbleSpeedY = constrain(tumbleSpeedY, -PHYSICS_MAX_SPEED, PHYSICS_MAX_SPEED);
+  tumbleSpin *= 1.0f - 0.6f * seconds;
+  tumbleX += tumbleSpeedX * seconds;
+  tumbleY += tumbleSpeedY * seconds;
+  tumbleAngle += tumbleSpin * seconds;
+
+  const float right = SCREEN_WIDTH - 1 - TUMBLE_RADIUS;
+  const float floorY = SCREEN_HEIGHT - 1 - TUMBLE_RADIUS;
+  if (tumbleX < TUMBLE_RADIUS && tumbleSpeedX < 0.0f) {
+    bonk(0, tumbleY, -tumbleSpeedX);
+    bounce(tumbleSpeedX, tumbleSpeedY, 1.0f);
+  } else if (tumbleX > right && tumbleSpeedX > 0.0f) {
+    bonk(SCREEN_WIDTH - 1, tumbleY, tumbleSpeedX);
+    bounce(tumbleSpeedX, tumbleSpeedY, -1.0f);
+  }
+  if (tumbleY < TUMBLE_RADIUS && tumbleSpeedY < 0.0f) {
+    bonk(tumbleX, 0, -tumbleSpeedY);
+    bounce(tumbleSpeedY, tumbleSpeedX, -1.0f);
+  } else if (tumbleY > floorY && tumbleSpeedY > 0.0f) {
+    bonk(tumbleX, SCREEN_HEIGHT - 1, tumbleSpeedY);
+    bounce(tumbleSpeedY, tumbleSpeedX, 1.0f);
+  }
+  tumbleX = constrain(tumbleX, TUMBLE_RADIUS, right);
+  tumbleY = constrain(tumbleY, TUMBLE_RADIUS, floorY);
+}
+
+void updateTumble() {
+  if (!tumbling) {
+    return;
+  }
+  const uint32_t now = millis();
+  if (landingStartedAt != 0) {
+    if (now - landingStartedAt >= TUMBLE_LAND_MS) {
+      stopTumble();
+      dizzyUntil = now + DIZZY_MS;
+    }
+    return;
+  }
+
+  // Four small steps per frame, so a fast Starbie never skips through a wall.
+  for (int i = 0; i < 4; i++) {
+    stepTumble(frameMs / 4000.0f);
+  }
+
+  const uint32_t sinceShake = now - lastShakeAt;
+  const bool calm = fabsf(tumbleSpeedX) + fabsf(tumbleSpeedY) < 45.0f;
+  if ((sinceShake > TUMBLE_MIN_MS && calm) || sinceShake > TUMBLE_MAX_MS) {
+    landingStartedAt = now;
+    tumbleAngle = remainderf(tumbleAngle, 2.0f * PI);  // Turn back the short way.
   }
 }
 
@@ -600,7 +827,7 @@ void checkForShake() {
     lastShakeAt = now;
     lastActivityAt = now;
     nappingUntil = 0;  // A shake wakes a sleeping pet right away.
-    shakeAnimationEndsAt = now + 350;
+    startTumble();
     changePet(SHAKE_JOY_CHANGE, SHAKE_ENERGY_CHANGE, SHAKE_FULLNESS_CHANGE);
     savePet();
   }
@@ -622,27 +849,27 @@ void chooseMenuItem() {
   }
 
   const MenuItem &item = MENU_ITEMS[selectedMenuItem];
+  if (sceneStartedAt != 0) {
+    petX = lastDrawnPetX;  // This choice interrupts the scene before it.
+  }
   changePet(item.joyChange, item.energyChange, item.fullnessChange);
   addXp(XP_PER_ACTION);
   savePet();
   const uint32_t now = millis();
   nappingUntil = 0;
-  heartAnimationEndsAt = 0;
-  playRunStartedAt = 0;
+  sceneStartedAt = 0;
+  petHopStartedAt = 0;
+  dizzyUntil = 0;
 
   if (item.reaction == NAP_REACTION) {
-    petJumpStartedAt = 0;
-    nappingPetX = petWalkingX(now);
     nappingUntil = now + NAP_DURATION_MS;
-  } else if (item.reaction == RUN_REACTION) {
-    petJumpStartedAt = 0;
-    playRunStartedAt = now;
-    heartAnimationEndsAt = now + playRunDuration();
   } else {
-    // A confirmed action gets a little anticipation shake before the jump.
-    petJumpStartedAt = now;
-    if (item.reaction == HEART_REACTION) {
-      heartAnimationEndsAt = now + HEARTS_DURATION_MS;
+    scene = item.reaction;
+    sceneStartedAt = now;
+    // Turn towards the side of the screen that has more room.
+    petFacing = petX > PET_FARTHEST_X / 2 ? -1 : 1;
+    if (levelUpEndsAt > now) {
+      levelUpEndsAt += sceneDuration();  // Celebrate after the scene.
     }
   }
   currentView = PET_VIEW;
@@ -661,6 +888,7 @@ void startGame() {
   newBest = false;
   basketX = SCREEN_WIDTH / 2;
   nappingUntil = 0;  // Playing wakes a sleeping pet.
+  sceneStartedAt = 0;
   menuCenterAccelerationX = accelerationX;
   menuCenterAccelerationY = accelerationY;
   dropNewStar();
@@ -690,10 +918,11 @@ void updateGame() {
   float yTilt;
   readTilt(xTilt, yTilt);
   const float targetX = SCREEN_WIDTH / 2 + (xTilt / MENU_TILT_LIMIT) * SCREEN_WIDTH * 0.75f;
-  basketX += (targetX - basketX) * 0.35f;
+  basketX += (targetX - basketX) * min(1.0f, frameMs * 0.008f);
   basketX = constrain(basketX, BASKET_WIDTH / 2.0f, SCREEN_WIDTH - BASKET_WIDTH / 2.0f);
 
-  starY += min(GAME_START_SPEED + gameScore * GAME_SPEED_PER_STAR, GAME_MAX_SPEED);
+  starY += min(GAME_START_SPEED + gameScore * GAME_SPEED_PER_STAR, GAME_MAX_SPEED) *
+           frameMs / 43.0f;  // The speeds are per 43 ms, whatever the frame rate is.
   if (starY < BASKET_Y - 2) {
     return;
   }
@@ -860,26 +1089,26 @@ void drawHeart(int x, int y) {
   display.drawPixel(x, y + 6, SSD1306_WHITE);
 }
 
-void drawHearts(uint32_t now, int petX, int petY) {
-  if (now >= heartAnimationEndsAt) {
-    return;
+// One heart floats up on each side of the pet, over and over.
+void drawSideHearts(uint32_t age, int x, int y) {
+  const int leftY = y + 14 - static_cast<int>(age % 900) * 18 / 900;
+  const int rightY = y + 14 - static_cast<int>((age + 450) % 900) * 18 / 900;
+  if (x >= 9) {
+    drawHeart(x - 5, leftY);
   }
-
-  const float progress =
-      1.0f - static_cast<float>(heartAnimationEndsAt - now) / HEARTS_DURATION_MS;
-  const int rise = static_cast<int>(progress * 18.0f);
-  drawHeart(petX + 10, petY - 3 - rise);
-  drawHeart(petX + 22, petY - 9 - rise / 2);
+  if (x <= PET_FARTHEST_X - 9) {
+    drawHeart(x + 36, rightY);
+  }
 }
 
-void drawSleepZs(uint32_t now, int petX, int petY) {
+void drawSleepZs(uint32_t now, int x, int y) {
   // The Zs float upward, then loop back down while the pet is napping.
   const int rise = static_cast<int>((now / 300UL) % 15UL);
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
-  display.setCursor(petX + 23, petY - 2 - rise);
+  display.setCursor(x + 23, y - 2 - rise);
   display.print("z");
-  display.setCursor(petX + 28, petY - 8 - rise / 2);
+  display.setCursor(x + 28, y - 8 - rise / 2);
   display.print("z");
 }
 
@@ -888,13 +1117,20 @@ enum PetFace {
   HAPPY_FACE,
   SLEEPING_FACE,
   SAD_FACE,
+  OPEN_FACE,       // Mouth wide open.
+  CHEWING_FACE,
+  YAWNING_FACE,
+  DIZZY_FACE,      // X eyes and a wobbly mouth.
 };
 
 void drawPetEye(int x, int y, int face, bool blinking) {
-  if (face == HAPPY_FACE) {          // ^
+  if (face == DIZZY_FACE) {
+    display.drawLine(x - 2, y - 2, x + 2, y + 2, SSD1306_WHITE);
+    display.drawLine(x - 2, y + 2, x + 2, y - 2, SSD1306_WHITE);
+  } else if (face == HAPPY_FACE) {  // ^
     display.drawLine(x - 2, y + 1, x, y - 1, SSD1306_WHITE);
     display.drawLine(x, y - 1, x + 2, y + 1, SSD1306_WHITE);
-  } else if (face == SLEEPING_FACE) {  // closed and curved down
+  } else if (face == SLEEPING_FACE || face == YAWNING_FACE) {  // closed and curved down
     display.drawPixel(x - 2, y, SSD1306_WHITE);
     display.drawFastHLine(x - 1, y + 1, 3, SSD1306_WHITE);
     display.drawPixel(x + 2, y, SSD1306_WHITE);
@@ -906,9 +1142,9 @@ void drawPetEye(int x, int y, int face, bool blinking) {
   }
 }
 
-void drawPetFace(int petX, int petY, int face, uint32_t now) {
-  const int x = petX + 15 + petFacing * 2;  // The face looks where Starbie walks.
-  const int y = petY + 18;
+void drawPetFace(int bodyX, int bodyY, int face, uint32_t now) {
+  const int x = bodyX + 15 + petFacing * 2;  // The face looks where Starbie walks.
+  const int y = bodyY + 18;
   const bool blinking = now % 3400 < 140;
   drawPetEye(x - 5, y, face, blinking);
   drawPetEye(x + 5, y, face, blinking);
@@ -918,6 +1154,16 @@ void drawPetFace(int petX, int petY, int face, uint32_t now) {
     display.drawPixel(x + 1, y + 5, SSD1306_WHITE);
   } else if (face == SLEEPING_FACE) {
     display.drawFastHLine(x, y + 4, 2, SSD1306_WHITE);
+  } else if (face == OPEN_FACE) {
+    display.fillCircle(x + petFacing, y + 5, 2, SSD1306_WHITE);
+  } else if (face == YAWNING_FACE) {
+    display.drawCircle(x, y + 5, 2, SSD1306_WHITE);
+  } else if (face == CHEWING_FACE) {
+    display.drawFastHLine(x - 2, y + 4, 5, SSD1306_WHITE);
+  } else if (face == DIZZY_FACE) {
+    display.drawLine(x - 3, y + 6, x - 1, y + 4, SSD1306_WHITE);
+    display.drawLine(x - 1, y + 4, x + 1, y + 6, SSD1306_WHITE);
+    display.drawLine(x + 1, y + 6, x + 3, y + 4, SSD1306_WHITE);
   } else {
     display.drawPixel(x - 2, y + 3, SSD1306_WHITE);
     display.drawPixel(x - 1, y + 4, SSD1306_WHITE);
@@ -927,70 +1173,345 @@ void drawPetFace(int petX, int petY, int face, uint32_t now) {
   }
 }
 
-void drawPetFeet(int petX, int petY, bool walking, uint32_t now) {
+void drawPetFeet(int bodyX, int bodyY, bool walking, uint32_t now) {
   // The feet take turns lifting by one pixel while Starbie walks.
   const bool step = (now / 160) % 2 == 0;
-  display.fillRoundRect(petX + 8, petY + 28 - (walking && step), 6, 4, 1, SSD1306_WHITE);
-  display.fillRoundRect(petX + 18, petY + 28 - (walking && !step), 6, 4, 1, SSD1306_WHITE);
+  display.fillRoundRect(bodyX + 8, bodyY + 28 - (walking && step), 6, 4, 1, SSD1306_WHITE);
+  display.fillRoundRect(bodyX + 18, bodyY + 28 - (walking && !step), 6, 4, 1, SSD1306_WHITE);
+}
+
+const int PET_GROUND_Y = SCREEN_HEIGHT - PET_SPRITE_HEIGHT;
+
+void drawStarbie(int x, int y, int face, bool walking, uint32_t now) {
+  lastDrawnPetX = x;
+  display.drawBitmap(x, y, PET_SPRITE, PET_SPRITE_WIDTH, PET_SPRITE_HEIGHT, SSD1306_WHITE);
+  drawPetFace(x, y, face, now);
+  drawPetFeet(x, y, walking, now);
+}
+
+// How high a hop is right now. Progress goes from 0 (take-off) to 1 (landing).
+int hopHeight(float progress, int height) {
+  return progress <= 0.0f || progress >= 1.0f ? 0
+                                              : static_cast<int>(sinf(progress * PI) * height);
+}
+
+void drawCookie(int x, int y, int bites) {
+  const int radius = 7;
+  display.fillCircle(x, y, radius, SSD1306_WHITE);
+  display.fillRect(x - 3, y - 4, 2, 2, SSD1306_BLACK);  // chocolate chips
+  display.fillRect(x + 2, y - 2, 2, 2, SSD1306_BLACK);
+  display.fillRect(x - 2, y + 2, 2, 2, SSD1306_BLACK);
+  display.fillRect(x + 3, y + 3, 2, 2, SSD1306_BLACK);
+  if (bites == 0) {
+    return;
+  }
+  // Rub out the eaten side, then two round tooth marks.
+  const int eaten = (radius * 2 + 1) * bites / COOKIE_BITES;
+  const int left = petFacing > 0 ? x - radius : x + radius + 1 - eaten;
+  const int edge = petFacing > 0 ? left + eaten - 1 : left;
+  display.fillRect(left, y - radius, eaten, radius * 2 + 1, SSD1306_BLACK);
+  display.fillCircle(edge, y - 3, 2, SSD1306_BLACK);
+  display.fillCircle(edge, y + 3, 2, SSD1306_BLACK);
+}
+
+// FEED: a cookie drops in, Starbie eats it bite by bite, then hops for joy.
+void drawEatScene(uint32_t age, uint32_t now) {
+  const int cookieX = petX + 16 + petFacing * 24;
+  const int cookieGroundY = SCREEN_HEIGHT - 8;
+
+  if (age < COOKIE_DROP_MS) {
+    const float fall = age / 450.0f;
+    int cookieY = cookieGroundY;
+    if (fall < 1.0f) {
+      cookieY = -8 + static_cast<int>(fall * fall * (cookieGroundY + 8));
+    } else {
+      cookieY -= hopHeight((age - 450) / 250.0f, 6);
+    }
+    drawCookie(cookieX, cookieY, 0);
+    drawStarbie(petX, PET_GROUND_Y, OPEN_FACE, false, now);
+    return;
+  }
+
+  const uint32_t eatingAge = age - COOKIE_DROP_MS;
+  const int bite = eatingAge / COOKIE_BITE_MS;
+  if (bite < COOKIE_BITES) {
+    const uint32_t biteAge = eatingAge % COOKIE_BITE_MS;
+    const bool bitten = biteAge >= 200;
+    const int lean = biteAge < 300 ? hopHeight(biteAge / 300.0f, 4) : 0;
+    drawCookie(cookieX, cookieGroundY, bite + (bitten ? 1 : 0));
+    if (bitten) {  // Crumbs fly up and fall down.
+      const int crumbAge = (biteAge - 200) / 40;
+      const int crumbX = petX + 16 + petFacing * (17 + bite * 3);
+      const int crumbY = cookieGroundY - 6 - crumbAge * 2 + crumbAge * crumbAge / 2;
+      display.drawPixel(crumbX + crumbAge, crumbY, SSD1306_WHITE);
+      display.drawPixel(crumbX - crumbAge, crumbY - 1, SSD1306_WHITE);
+      display.drawPixel(crumbX + crumbAge / 2, crumbY - 4, SSD1306_WHITE);
+    }
+    const bool mouthOpen = !bitten || (biteAge / 100) % 2 == 1;
+    drawStarbie(petX + petFacing * (bite * 3 + lean), PET_GROUND_Y,
+                mouthOpen ? OPEN_FACE : CHEWING_FACE, false, now);
+    return;
+  }
+
+  const uint32_t happyAge = eatingAge - static_cast<uint32_t>(COOKIE_BITE_MS) * COOKIE_BITES;
+  const int x = petX + petFacing * (COOKIE_BITES - 1) * 3;
+  const int hop = hopHeight((happyAge % 500) / 500.0f, PET_HOP_HEIGHT);
+  drawStarbie(x, PET_GROUND_Y - hop, HAPPY_FACE, false, now);
+  drawSideHearts(happyAge, x, PET_GROUND_Y);
+}
+
+// Turns a distance that only grows into a walk back and forth across the screen.
+float backAndForth(float distance) {
+  distance = fmodf(distance, PET_FARTHEST_X * 2.0f);
+  return distance <= PET_FARTHEST_X ? distance : PET_FARTHEST_X * 2.0f - distance;
+}
+
+void drawBall(int x, int y) {
+  display.fillCircle(x, y, 4, SSD1306_WHITE);
+  display.drawFastHLine(x - 3, y + 1, 7, SSD1306_BLACK);  // a stripe
+  display.drawPixel(x - 1, y - 2, SSD1306_BLACK);         // a little shine
+  display.drawPixel(x - 2, y - 1, SSD1306_BLACK);
+}
+
+// PLAY: Starbie chases a bouncing ball, jumps over it when it comes back from
+// the wall, and finishes by bouncing it on its head.
+void drawChaseScene(uint32_t age, uint32_t now) {
+  const uint32_t chaseAge = min(age, static_cast<uint32_t>(BALL_CHASE_MS));
+  // Only the first direction matters here; petFacing changes during the chase.
+  const bool startedRight = petX <= PET_FARTHEST_X / 2;
+  const float distance = (startedRight ? petX : PET_FARTHEST_X * 2 - petX) +
+                         chaseAge * BALL_CHASE_SPEED;
+  const int x = static_cast<int>(backAndForth(distance));
+  const float ballTravel = backAndForth(distance + 35.0f);  // The ball stays ahead.
+  const int ballX = 5 + static_cast<int>(ballTravel * (SCREEN_WIDTH - 10) / PET_FARTHEST_X);
+  petFacing = fmodf(distance, PET_FARTHEST_X * 2.0f) < PET_FARTHEST_X ? 1 : -1;
+
+  // The ball and the pet always meet shortly before the pet reaches a wall.
+  const float toWall = PET_FARTHEST_X - fmodf(distance, PET_FARTHEST_X);
+  const float leap = toWall < 46.0f && age < BALL_CHASE_MS
+                         ? sinf(constrain((46.0f - toWall) / 60.0f, 0.0f, 1.0f) * PI)
+                         : 0.0f;
+  const float bounce = fabsf(sinf(chaseAge / 150.0f)) * 14.0f * (1.0f - leap);
+  const int ballY = SCREEN_HEIGHT - 5 - static_cast<int>(bounce);
+
+  if (age < BALL_CHASE_MS) {
+    drawBall(ballX, ballY);
+    drawStarbie(x, PET_GROUND_Y - static_cast<int>(leap * 22.0f),
+                leap > 0.0f ? HAPPY_FACE : NORMAL_FACE, leap == 0.0f, now);
+    return;
+  }
+
+  const uint32_t headerAge = age - BALL_CHASE_MS;
+  const int headX = x + 15;
+  const int headY = PET_GROUND_Y - 4;
+  if (headerAge < 300) {  // The ball flies up onto its head.
+    const float progress = headerAge / 300.0f;
+    drawStarbie(x, PET_GROUND_Y, OPEN_FACE, false, now);
+    drawBall(ballX + static_cast<int>((headX - ballX) * progress),
+             ballY + static_cast<int>((headY - ballY) * progress) - hopHeight(progress, 14));
+    return;
+  }
+  const float beat = ((headerAge - 300) % 400) / 400.0f;
+  const int nudge = beat < 0.2f ? hopHeight(beat / 0.2f, 3) : 0;
+  drawStarbie(x, PET_GROUND_Y - nudge, HAPPY_FACE, false, now);
+  drawBall(headX, headY - nudge - hopHeight(beat, 18));
+}
+
+void drawHand(int x, int y) {
+  // A black copy underneath keeps the hand separate from the pet.
+  display.fillRect(x - 6, y - 52, 13, 44, SSD1306_BLACK);
+  display.fillRoundRect(x - 12, y - 10, 23, 13, 4, SSD1306_BLACK);
+  display.fillRect(x - 4, y - 52, 9, 40, SSD1306_WHITE);         // arm
+  display.drawFastHLine(x - 5, y - 13, 11, SSD1306_WHITE);       // sleeve edge
+  display.drawFastHLine(x - 4, y - 11, 9, SSD1306_BLACK);
+  display.fillRoundRect(x - 7, y - 10, 15, 9, 3, SSD1306_WHITE);  // palm
+  display.fillRoundRect(x - 11, y - 6, 6, 4, 1, SSD1306_WHITE);  // thumb
+  for (int finger = 0; finger < 3; finger++) {
+    display.drawFastVLine(x - 3 + finger * 4, y - 4, 5, SSD1306_BLACK);
+  }
+  display.drawFastHLine(x - 5, y - 1, 12, SSD1306_WHITE);        // fingertips
+}
+
+// PET: a hand comes down and strokes Starbie's head from side to side.
+void drawPatScene(uint32_t age, uint32_t now) {
+  const uint32_t leavingAt = PAT_DURATION_MS - 400;
+  float away = 0.0f;  // 1 is off the screen, 0 is on Starbie's head.
+  if (age < 400) {
+    away = 1.0f - age / 400.0f;
+  } else if (age > leavingAt) {
+    away = (age - leavingAt) / 400.0f;
+  }
+  const bool stroking = away == 0.0f;
+  const float stroke = stroking ? sinf((age - 400) / 160.0f) : 0.0f;
+  const int x = constrain(petX + static_cast<int>(stroke * 1.6f), 0, PET_FARTHEST_X);
+  const int y = PET_GROUND_Y + (stroking ? 1 : 0);  // Pressed down a tiny bit.
+  drawStarbie(x, y, age < 300 ? NORMAL_FACE : HAPPY_FACE, false, now);
+  lastDrawnPetX = petX;
+  if (age > 400) {
+    drawSideHearts(age - 400, x, PET_GROUND_Y);
+  }
+  drawHand(petX + 15 + static_cast<int>(stroke * 6.0f),
+           PET_GROUND_Y + 3 - static_cast<int>(away * 42.0f));
+}
+
+// NAP: a yawn, then sleeping under a blanket with a moon in the sky.
+void drawNapScene(uint32_t now) {
+  const uint32_t age = NAP_DURATION_MS - (nappingUntil - now);
+  if (age < NAP_YAWN_MS) {
+    drawStarbie(petX, PET_GROUND_Y, age < 200 ? NORMAL_FACE : YAWNING_FACE, false, now);
+    return;
+  }
+  drawStarbie(petX, PET_GROUND_Y, SLEEPING_FACE, false, now);
+
+  const int breath = sinf(now / 700.0f) > 0.0f ? 1 : 0;
+  const int hidden = max(0, 9 - static_cast<int>((age - NAP_YAWN_MS) / 50));
+  const int top = PET_GROUND_Y + 24 - breath + hidden;
+  display.fillRoundRect(petX - 2, top, 36, 14, 3, SSD1306_WHITE);
+  for (int dot = 0; dot < 6; dot++) {
+    display.fillRect(petX + 2 + dot * 5, top + 3 + (dot % 2) * 2, 2, 2, SSD1306_BLACK);
+  }
+  drawSleepZs(now, petX, PET_GROUND_Y);
+
+  if (now >= levelUpEndsAt) {
+    const int moonX = petX > PET_FARTHEST_X / 2 ? 14 : SCREEN_WIDTH - 15;
+    const int side = petX > PET_FARTHEST_X / 2 ? 1 : -1;
+    display.fillCircle(moonX, 12, 7, SSD1306_WHITE);
+    display.fillCircle(moonX + side * 4, 10, 6, SSD1306_BLACK);
+    for (int star = 0; star < 3; star++) {
+      if ((now / 600 + star) % 3 != 0) {  // The stars twinkle in turn.
+        display.drawPixel(moonX + side * (14 + star * 9), 6 + (star * 7) % 12, SSD1306_WHITE);
+      }
+    }
+  }
+}
+
+// Draws Starbie turned by any angle: draw it upright, remember the pixels,
+// clear the screen, and put every pixel back in its turned position.
+void drawTurnedStarbie(int centerX, int centerY, float angle, int face, uint32_t now) {
+  static uint32_t picture[PET_SPRITE_HEIGHT];
+  drawStarbie(48, 16, face, true, now);
+  for (int y = 0; y < PET_SPRITE_HEIGHT; y++) {
+    picture[y] = 0;
+    for (int x = 0; x < PET_SPRITE_WIDTH; x++) {
+      if (display.getPixel(48 + x, 16 + y)) {
+        picture[y] |= 1UL << x;
+      }
+    }
+  }
+  display.clearDisplay();
+
+  // Whole-number maths (1024 means 1.0) is much faster on this chip.
+  const int cosine = static_cast<int>(cosf(angle) * 1024.0f);
+  const int sine = static_cast<int>(sinf(angle) * 1024.0f);
+  for (int y = -22; y <= 22; y++) {
+    for (int x = -22; x <= 22; x++) {
+      const int fromX = (x * cosine + y * sine + 16 * 1024 + 512) >> 10;
+      const int fromY = (y * cosine - x * sine + 16 * 1024 + 512) >> 10;
+      if (fromX >= 0 && fromX < 32 && fromY >= 0 && fromY < 32 &&
+          (picture[fromY] >> fromX & 1)) {
+        display.drawPixel(centerX + x, centerY + y, SSD1306_WHITE);
+      }
+    }
+  }
+}
+
+void drawTumble(uint32_t now) {
+  float x = tumbleX;
+  float y = tumbleY;
+  float angle = tumbleAngle;
+  if (landingStartedAt != 0) {
+    const float left = 1.0f - min(1.0f, static_cast<float>(now - landingStartedAt) / TUMBLE_LAND_MS);
+    angle *= left;
+    x = constrain(x, 16.0f, SCREEN_WIDTH - 16.0f);
+    y = SCREEN_HEIGHT - 16 + (y - (SCREEN_HEIGHT - 16)) * left;
+  }
+  const int face = now - lastBonkAt < 250 ? DIZZY_FACE : OPEN_FACE;
+  drawTurnedStarbie(static_cast<int>(x), static_cast<int>(y), angle, face, now);
+
+  for (Spark &spark : sparks) {
+    if (now < spark.endsAt) {
+      spark.x += spark.speedX * frameMs / 1000.0f;
+      spark.y += spark.speedY * frameMs / 1000.0f;
+      display.fillRect(static_cast<int>(spark.x), static_cast<int>(spark.y), 2, 2, SSD1306_WHITE);
+    }
+  }
+  if (bonkCount > 0) {
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE, SSD1306_BLACK);
+    display.setCursor(2, 2);
+    display.print("BONK x");
+    display.print(bonkCount);
+  }
+}
+
+void drawWalkingPet(uint32_t now) {
+  const bool dizzy = now < dizzyUntil;
+  const bool celebrating = now < levelUpEndsAt;
+  int hop = 0;
+  if (petHopStartedAt != 0) {
+    const uint32_t hopAge = now - petHopStartedAt;
+    hop = hopHeight(static_cast<float>(hopAge) / PET_HOP_MS, PET_HOP_HEIGHT);
+    if (hopAge >= PET_HOP_MS) {
+      petHopStartedAt = 0;
+    }
+  }
+  const bool hopping = petHopStartedAt != 0;
+
+  bool walking = false;
+  int x = petX;
+  if (dizzy) {  // Sway from side to side.
+    x = constrain(petX + static_cast<int>(sinf(now / 130.0f) * 2.5f), 0, PET_FARTHEST_X);
+    lastWalkAt = now;
+  } else if (!hopping) {
+    walking = updateWalk(now);
+    x = petX;
+  }
+
+  int face = NORMAL_FACE;
+  if (dizzy) {
+    face = DIZZY_FACE;
+  } else if (hopping || celebrating) {
+    face = HAPPY_FACE;
+  } else if (pet.fullness <= 25 || pet.energy <= 25 || pet.joy <= 25) {
+    face = SAD_FACE;
+  }
+  drawStarbie(x, PET_GROUND_Y - hop, face, walking, now);
+
+  if (dizzy) {  // Little stars circle around its head.
+    for (int star = 0; star < 3; star++) {
+      const float turn = now / 250.0f + star * 2.1f;
+      drawSparkle(x + 16 + static_cast<int>(cosf(turn) * 18.0f),
+                  PET_GROUND_Y - 3 + static_cast<int>(sinf(turn) * 4.0f));
+    }
+  } else if ((now / 250) % 2 == 0) {
+    drawSparkle(x - 4, PET_GROUND_Y + 18);
+  }
 }
 
 void drawPet() {
   display.clearDisplay();
 
   const uint32_t now = millis();
-  int petX = isNapping() ? nappingPetX : petWalkingX(now);
-  if (isPlaying()) {
-    petX = playRunX(now);
+  const uint32_t sceneAge = now - sceneStartedAt;
+  const bool inScene = sceneStartedAt != 0 && sceneAge < sceneDuration();
+  if (tumbling) {
+    drawTumble(now);
+    return;
   }
-  int petY = SCREEN_HEIGHT - PET_SPRITE_HEIGHT;
-
-  // The pet always wanders except during a nap; PLAY temporarily takes over.
-  if (now < shakeAnimationEndsAt) {
-    petX += static_cast<int>(sinf(now / 18.0f) * 3.0f);
-  }
-
-  if (!isNapping() && petJumpStartedAt != 0) {
-    const uint32_t animationAge = now - petJumpStartedAt;
-
-    if (animationAge < PET_PRE_JUMP_MS) {
-      petX += static_cast<int>(sinf(now / 16.0f) * 3.0f);
-    } else if (animationAge < PET_PRE_JUMP_MS + PET_JUMP_MS) {
-      const float jumpProgress =
-          static_cast<float>(animationAge - PET_PRE_JUMP_MS) / PET_JUMP_MS;
-      petY -= static_cast<int>(sinf(jumpProgress * PI) * PET_JUMP_HEIGHT);
-    } else {
-      petJumpStartedAt = 0;
-    }
-  }
-
-  petX = constrain(petX, 0, SCREEN_WIDTH - PET_SPRITE_WIDTH);
-  if (now >= shakeAnimationEndsAt && petJumpStartedAt == 0 && petX != lastPetX) {
-    petFacing = petX > lastPetX ? 1 : -1;
-  }
-  lastPetX = petX;
-
-  PetFace face = NORMAL_FACE;
   if (isNapping()) {
-    face = SLEEPING_FACE;
-  } else if (petJumpStartedAt != 0 || now < heartAnimationEndsAt ||
-             now < shakeAnimationEndsAt || now < levelUpEndsAt) {
-    face = HAPPY_FACE;
-  } else if (pet.fullness <= 25 || pet.energy <= 25 || pet.joy <= 25) {
-    face = SAD_FACE;
+    drawNapScene(now);
+  } else if (inScene && scene == EAT_REACTION) {
+    drawEatScene(sceneAge, now);
+  } else if (inScene && scene == CHASE_REACTION) {
+    drawChaseScene(sceneAge, now);
+  } else if (inScene) {
+    drawPatScene(sceneAge, now);
+  } else {
+    drawWalkingPet(now);
   }
-  display.drawBitmap(petX, petY, PET_SPRITE, PET_SPRITE_WIDTH, PET_SPRITE_HEIGHT,
-                     SSD1306_WHITE);
-  drawPetFace(petX, petY, face, now);
-  drawPetFeet(petX, petY, !isNapping() && petJumpStartedAt == 0, now);
-
-  if (!isNapping() && (now / 250) % 2 == 0) {
-    drawSparkle(petX - 4, petY + 18);
+  if (inScene) {
+    return;  // Keep the sky clear for the cookie, the ball and the hand.
   }
-
-  if (isNapping()) {
-    drawSleepZs(now, petX, petY);
-  }
-  drawHearts(now, petX, petY);
 
   // Starbie tells you what it needs, in the same order as the mood light.
   const char *mood = nullptr;
@@ -1204,7 +1725,7 @@ void setup() {
   pinMode(LED_GREEN_PIN, OUTPUT);
   pinMode(LED_BLUE_PIN, OUTPUT);
 
-  setRgbLed(false, false, false); // Start with LED off
+  setRgbLed(0, 0, 0);  // Start with LED off
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
   setUpButton(buttonOne);
   setUpButton(buttonTwo);
@@ -1234,6 +1755,11 @@ void setup() {
 }
 
 void loop() {
+  static uint32_t lastFrameAt = 0;
+  const uint32_t frameStart = millis();
+  frameMs = constrain(static_cast<float>(frameStart - lastFrameAt), 1.0f, 80.0f);
+  lastFrameAt = frameStart;
+
   updateMpu();
   updateDht();
   updatePetTimers();
@@ -1254,7 +1780,12 @@ void loop() {
   } else {
     checkForShake();
   }
+  if (currentView == PET_VIEW) {
+    updateTumble();
+  } else {
+    stopTumble();
+  }
 
   drawCurrentView();
-  delay(16);  // Smooth display updates without making the code complicated.
+  delay(1);  // Sending the picture already takes about 25 ms.
 }

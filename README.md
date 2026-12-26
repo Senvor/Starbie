@@ -78,7 +78,7 @@ The firmware is written for the XIAO ESP32-C3 and handles Starbie's sensors, dis
 | LED green | D6 | 21 |
 | LED blue | D7 | 20 |
 
-The RGB LED is common anode (tied to 3.3V), so the firmware drives a colour LOW to turn it on. The OLED is expected at I2C address `0x3C` and the MPU6050 at `0x68` or `0x69`. The firmware reads the MPU6050 directly, so boards with a compatible clone chip work too.
+The RGB LED is common anode (tied to 3.3V), so the firmware uses inverted PWM: 0 is fully on and 255 is off. The OLED is expected at I2C address `0x3C` and the MPU6050 at `0x68` or `0x69`. The firmware reads the MPU6050 directly, so boards with a compatible clone chip work too.
 
 ### Controls
 
@@ -128,12 +128,12 @@ Each action changes the pet's three stats (each stays between 0 and 100):
 
 | Action | Joy | Energy | Fullness | What you see |
 |---|---|---|---|---|
-| NAP | +1 | +18 | −4 | Starbie stops and sleeps with floating Zs for 48 seconds |
-| PLAY | +12 | −9 | −5 | Two fast laps across the screen with hearts |
-| FEED | +3 | +2 | +18 | A small wiggle, then a jump |
-| PET | +7 | 0 | 0 | A small wiggle, a jump, and hearts |
+| NAP | +1 | +18 | −4 | A yawn, then 48 seconds asleep under a blanket, with floating Zs and a moon |
+| PLAY | +12 | −9 | −5 | Starbie chases a bouncing ball, jumps over it and bounces it on its head |
+| FEED | +3 | +2 | +18 | A cookie drops in and Starbie eats it bite by bite, then hops happily |
+| PET | +7 | 0 | 0 | A hand strokes Starbie's head while hearts float up |
 
-**Shake:** on the pet screen, shaking Starbie gives +5 joy, −2 energy and −1 fullness, wakes a sleeping pet, and has a 0.65 second cooldown. Shaking does nothing while the menu or stats screen is open.
+**Shake:** on the pet screen, shaking Starbie gives +5 joy, −2 energy and −1 fullness, wakes a sleeping pet, and has a 0.65 second cooldown. Starbie also goes flying: it falls towards whichever side is really down, bounces off the walls, spins when it rubs along them, counts its bonks, and ends up dizzy. The `PHYSICS_` settings at the top of `Starbie.ino` change how wild it is. Shaking does nothing while the menu or stats screen is open.
 
 Stats are saved to flash after every action and every shake, so Starbie remembers them after a reset. Stats only drain over time if you turn NEEDS on in the settings.
 
@@ -148,7 +148,7 @@ The RGB LED shows Starbie's mood. The firmware checks the stats in this order an
 | Red | Joy is 25 or below | Needs play |
 | Green | None of the above (all three stats are above 25) | Happy |
 
-If more than one stat is low, the first row that matches wins (yellow, then blue, then red). The LED is on/off only (no dimming or colour mixing), and yellow is red and green on together.
+If more than one stat is low, the first row that matches wins (yellow, then blue, then red). The mood colours breathe slowly and fade into each other. The LED also joins in with what is happening: orange while eating, pink while being petted, dim purple while napping, and a rainbow while playing, tumbling or levelling up.
 
 ### Stats screen
 
