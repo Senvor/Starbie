@@ -236,6 +236,9 @@ const sprite = document.createElement('canvas'); sprite.width = sprite.height = 
 const px = (x, y, w = 1, h = 1, c = '#fff') => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
 const disc = (x, y, r, c = '#fff') => { x = Math.round(x); y = Math.round(y);
   for (let j = -r; j <= r; j++) { const w = Math.floor(Math.sqrt(r * r + r * .8 - j * j)); px(x - w, y + j, w * 2 + 1, 1, c); } };
+// The same 5 by 7 letters as on the real screen (from Adafruit GFX), from the space to ~.
+const FONT = '000000000000005f00000007000700147f147f14242a7f2a12231308646236495620500008070300001c2241000041221c002a1c7f1c2a08083e080800807030000808080808000060600020100804023e5149453e00427f400072494949462141494d331814127f1027454545393c4a49493141211109073649494936464949291e0000140000004034000000081422411414141414004122140802015909063e415d594e7c1211127c7f494949363e414141227f4141413e7f494949417f090909013e414151737f0808087f00417f41002040413f017f081422417f404040407f021c027f7f0408107f3e4141413e7f090909063e4151215e7f09192946264949493203017f01033f4040403f1f2040201f3f4038403f631408146303047804036159494d43007f4141410204081020004141417f04020102044040404040000307080020545478407f284444383844444428384444287f385454541800087e090218a4a49c787f0804047800447d40002040403d007f1028440000417f40007c047804787c080404783844444438fc1824241818242418fc7c08040408485454542404043f44243c4040207c1c2040201c3c4030403c44281028444c9090907c4464544c440008364100000077000000413608000201020402';
+const letters = (text, x, y) => { for (let i = 0; i < text.length; i++) for (let c = 0; c < 5; c++) { const bits = parseInt(FONT.substr(((text.charCodeAt(i) - 32) * 5 + c) * 2, 2), 16); for (let r = 0; r < 8; r++) if (bits >> r & 1) px(x + i * 6 + c, y + r); } };
 const heart = (x, y) => { px(x - 2, y, 2, 2); px(x + 1, y, 2, 2); px(x - 3, y + 2, 7, 2); px(x - 2, y + 4, 5); px(x - 1, y + 5, 3); px(x, y + 6); };
 
 let pet = {joy: 70, energy: 75, full: 65, level: 1, xp: 0, xpMax: 25, best: 0, mood: 'happy', light: 1, net: 0, sky: 0, temp: 0, city: ''};
@@ -325,9 +328,8 @@ function draw(t) {
   if (act !== 'play') draw.from = 0;
   if (link && Date.now() - real.at < 2500) { ctx.putImageData(real.image, 0, 0); return requestAnimationFrame(draw); }
   if (t < bubbleEnd && bubble) {
-    ctx.font = '8px monospace'; const w = Math.min(126, Math.ceil(ctx.measureText(bubble).width) + 8), bx = Math.round(clamp(x + 16 - w / 2, 0, 128 - w));
-    px(bx, 0, w, 13); px(bx + 1, 1, w - 2, 11, '#000'); px(clamp(x + 16, bx + 3, bx + w - 6), 12, 3, 3); ctx.fillStyle = '#fff'; ctx.fillText(bubble, bx + 4, 9);
-    const area = ctx.getImageData(bx, 0, w, 13); for (let i = 0; i < area.data.length; i += 4) area.data[i] = area.data[i + 1] = area.data[i + 2] = area.data[i] > 105 ? 255 : 0; ctx.putImageData(area, bx, 0);  // Real pixels, no blur.
+    const w = bubble.length * 6 + 7, bx = Math.round(clamp(x + 16 - w / 2, 0, 128 - w));
+    px(bx, 0, w, 13); px(bx + 1, 1, w - 2, 11, '#000'); px(clamp(x + 16, bx + 3, bx + w - 6), 12, 3, 3); letters(bubble, bx + 4, 3);
   }
   requestAnimationFrame(draw);
 }
@@ -587,7 +589,7 @@ $('say').onsubmit = e => { e.preventDefault();
     const words = plain($('words').value); if (!words) return;
     if (!friendly(words)) { $('status').textContent = 'Keep it friendly! No links or phone numbers either.'; return; }
     if (link && !cooldown()) return; if (link) send('say ' + words); bubble = words; bubbleEnd = performance.now() + 8000; $('words').value = ''; return;
-  } const words = $('words').value.trim(); if (!words) return; bubble = words; bubbleEnd = performance.now() + 8000; if (link) send('say ' + words); $('words').value = ''; };
+  } const words = $('words').value.trim(); if (!words) return; bubble = plain(words); bubbleEnd = performance.now() + 8000; if (link) send('say ' + words); $('words').value = ''; };
 $('online').onchange = e => { pet.online = e.target.checked ? 1 : 0; pet.live = 0; setUp('online ' + pet.online); show(); };
 $('copy').onclick = async () => { $('shareLink').select(); await navigator.clipboard.writeText($('shareLink').value); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); };
 $('wifi').onsubmit = async e => { e.preventDefault(); if (!link || !link.setup) return;
