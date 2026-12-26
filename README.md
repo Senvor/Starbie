@@ -133,7 +133,7 @@ Each action changes the pet's three stats (each stays between 0 and 100):
 | FEED | +3 | +2 | +18 | A cookie drops in and Starbie eats it bite by bite, then hops happily |
 | PET | +7 | 0 | 0 | A hand strokes Starbie's head while hearts float up |
 
-**Shake:** on the pet screen, shaking Starbie gives +5 joy, −2 energy and −1 fullness, wakes a sleeping pet, and has a 0.65 second cooldown. Starbie also goes flying: it falls towards whichever side is really down, bounces off the walls, spins when it rubs along them, counts its bonks, and ends up dizzy. The `PHYSICS_` settings at the top of `Starbie.ino` change how wild it is. Shaking does nothing while the menu or stats screen is open.
+**Shake:** on the pet screen, shaking Starbie gives +5 joy, −2 energy and −1 fullness, wakes a sleeping pet, and has a 0.65 second cooldown. Starbie also goes flying: it falls towards whichever side is really down, bounces off the walls, spins when it rubs along them, counts its bonks, and ends up dizzy. Ten bonks in one go make it angry: it stomps around with steam coming out for 15 seconds, or until you pick any menu action to calm it down. The `PHYSICS_` settings at the top of `Starbie.ino` change how wild it is. Shaking does nothing while the menu or stats screen is open.
 
 Stats are saved to flash after every action and every shake, so Starbie remembers them after a reset. Stats only drain over time if you turn NEEDS on in the settings.
 
@@ -148,7 +148,7 @@ The RGB LED shows Starbie's mood. The firmware checks the stats in this order an
 | Red | Joy is 25 or below | Needs play |
 | Green | None of the above (all three stats are above 25) | Happy |
 
-If more than one stat is low, the first row that matches wins (yellow, then blue, then red). The mood colours breathe slowly and fade into each other. The LED also joins in with what is happening: orange while eating, pink while being petted, dim purple while napping, and a rainbow while playing, tumbling or levelling up.
+If more than one stat is low, the first row that matches wins (yellow, then blue, then red). The mood colours breathe slowly and fade into each other. The LED also joins in with what is happening: orange while eating, pink while being petted, dim purple while napping, flashing red while angry, and a rainbow while playing, tumbling or levelling up.
 
 ### Stats screen
 

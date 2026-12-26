@@ -139,6 +139,10 @@ const uint16_t TUMBLE_MAX_MS = 4000;      // ...and never longer than this.
 const uint16_t TUMBLE_LAND_MS = 350;      // Getting back on its feet.
 const uint16_t DIZZY_MS = 1800;
 
+// Too many bonks in one go make Starbie angry. Any menu action calms it down.
+const int ANGRY_BONKS = 10;
+const uint16_t ANGRY_MS = 15000;
+
 const uint32_t NAP_DURATION_MS = 48000;
 const uint16_t NAP_YAWN_MS = 1100;
 
@@ -311,6 +315,7 @@ int bonkCount = 0;
 uint32_t lastBonkAt = 0;
 uint32_t landingStartedAt = 0;
 uint32_t dizzyUntil = 0;
+uint32_t angryUntil = 0;
 
 struct Spark {
   float x;
@@ -492,6 +497,9 @@ void updateRgbLed() {
     target[0] = 255.0f;           // Pink: loved
     target[1] = 40.0f;
     target[2] = 120.0f;
+  } else if (now >= dizzyUntil && now < angryUntil) {
+    target[0] = (now / 200) % 2 == 0 ? 255.0f : 60.0f;  // Flashing red: angry
+    target[1] = 0.0f;
   } else if (pet.fullness <= 25) {
     target[0] = 255.0f * breath;  // Yellow: hungry
     target[1] = 160.0f * breath;
@@ -643,7 +651,7 @@ bool updateWalk(uint32_t now) {
     pauseStartsAt = now + random(4000, 9000);
     pauseEndsAt = pauseStartsAt + random(1500, 3000);
   }
-  if (now >= pauseStartsAt) {
+  if (now >= pauseStartsAt && now >= angryUntil) {
     const bool lookBack = now - pauseStartsAt > 500 && now + 400 < pauseEndsAt;
     petFacing = lookBack ? -walkDirection : walkDirection;
     lastWalkAt = now;
@@ -652,8 +660,9 @@ bool updateWalk(uint32_t now) {
   if (now - lastWalkAt > 500) {
     lastWalkAt = now;  // Another screen was open. Do not catch up in one jump.
   }
-  while (now - lastWalkAt >= PET_WALK_PIXEL_MS) {
-    lastWalkAt += PET_WALK_PIXEL_MS;
+  const uint32_t pixelMs = now < angryUntil ? PET_WALK_PIXEL_MS / 3 : PET_WALK_PIXEL_MS;
+  while (now - lastWalkAt >= pixelMs) {
+    lastWalkAt += pixelMs;
     if (petX + walkDirection < 0 || petX + walkDirection > PET_FARTHEST_X) {
       walkDirection = -walkDirection;
     }
@@ -796,6 +805,9 @@ void updateTumble() {
     if (now - landingStartedAt >= TUMBLE_LAND_MS) {
       stopTumble();
       dizzyUntil = now + DIZZY_MS;
+      if (bonkCount >= ANGRY_BONKS) {
+        angryUntil = dizzyUntil + ANGRY_MS;  // First dizzy, then furious.
+      }
     }
     return;
   }
@@ -860,6 +872,7 @@ void chooseMenuItem() {
   sceneStartedAt = 0;
   petHopStartedAt = 0;
   dizzyUntil = 0;
+  angryUntil = 0;
 
   if (item.reaction == NAP_REACTION) {
     nappingUntil = now + NAP_DURATION_MS;
@@ -1120,6 +1133,7 @@ enum PetFace {
   OPEN_FACE,       // Mouth wide open.
   CHEWING_FACE,
   YAWNING_FACE,
+  ANGRY_FACE,
   DIZZY_FACE,      // X eyes and a wobbly mouth.
 };
 
@@ -1148,6 +1162,15 @@ void drawPetFace(int bodyX, int bodyY, int face, uint32_t now) {
   const bool blinking = now % 3400 < 140;
   drawPetEye(x - 5, y, face, blinking);
   drawPetEye(x + 5, y, face, blinking);
+  if (face == ANGRY_FACE) {  // Eyebrows that slope down to the middle: \ /
+    for (int row = 0; row < 2; row++) {
+      display.drawLine(x - 8, y - 6 + row, x - 3, y - 3 + row, SSD1306_WHITE);
+      display.drawLine(x + 8, y - 6 + row, x + 3, y - 3 + row, SSD1306_WHITE);
+    }
+    display.drawLine(x - 2, y + 6, x, y + 4, SSD1306_WHITE);
+    display.drawLine(x, y + 4, x + 2, y + 6, SSD1306_WHITE);
+    return;
+  }
   if (face == SAD_FACE) {
     display.drawPixel(x - 1, y + 5, SSD1306_WHITE);
     display.drawPixel(x, y + 4, SSD1306_WHITE);
@@ -1446,6 +1469,7 @@ void drawTumble(uint32_t now) {
 
 void drawWalkingPet(uint32_t now) {
   const bool dizzy = now < dizzyUntil;
+  const bool angry = !dizzy && now < angryUntil;
   const bool celebrating = now < levelUpEndsAt;
   int hop = 0;
   if (petHopStartedAt != 0) {
@@ -1470,6 +1494,9 @@ void drawWalkingPet(uint32_t now) {
   int face = NORMAL_FACE;
   if (dizzy) {
     face = DIZZY_FACE;
+  } else if (angry) {
+    face = ANGRY_FACE;
+    hop = max(hop, (now / 110) % 2 == 0 ? 0 : 2);  // Stomp, stomp, stomp.
   } else if (hopping || celebrating) {
     face = HAPPY_FACE;
   } else if (pet.fullness <= 25 || pet.energy <= 25 || pet.joy <= 25) {
@@ -1483,6 +1510,15 @@ void drawWalkingPet(uint32_t now) {
       drawSparkle(x + 16 + static_cast<int>(cosf(turn) * 18.0f),
                   PET_GROUND_Y - 3 + static_cast<int>(sinf(turn) * 4.0f));
     }
+  } else if (angry) {  // Steam puffs out on both sides.
+    const int puff = (now / 60) % 10;
+    const int size = 1 + puff / 4;
+    display.drawCircle(x - 1 - puff / 2, PET_GROUND_Y + 8 - puff, size, SSD1306_WHITE);
+    display.drawCircle(x + 32 + puff / 2, PET_GROUND_Y + 8 - puff, size, SSD1306_WHITE);
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(2, 2);
+    display.print("HMPH!!");
   } else if ((now / 250) % 2 == 0) {
     drawSparkle(x - 4, PET_GROUND_Y + 18);
   }
@@ -1530,7 +1566,7 @@ void drawPet() {
     display.print("LEVEL ");
     display.print(level);
     display.print("!");
-  } else if (mood != nullptr && !isNapping()) {
+  } else if (mood != nullptr && !isNapping() && now >= angryUntil) {
     display.setTextSize(1);
     display.setTextColor(SSD1306_WHITE);
     display.setCursor(2, 2);
