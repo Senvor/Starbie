@@ -122,7 +122,7 @@ Next I'll solder the LED with the proper 330 ohm resistors and check all the col
 
 ### Day 3 (Starbie Goes Online)
 
-**3h 35m**
+**4h**
 
 So the ESP32 has WiFi, and I had to use it. First I had to clip the tiny antenna on, and it just would not go in, but it finally clicked. Then I used Claude to help me make a website for Starbie, [starbie.senvor.dev](https://starbie.senvor.dev). I can connect to it with Bluetooth or USB and feed it, play with it and make it say stuff. It also shows the time and the weather now, and if it's raining outside, it rains on its screen too.
 
