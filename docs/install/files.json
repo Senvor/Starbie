@@ -1,0 +1,29 @@
+{
+  "version": "2.2.0",
+  "files": [
+    {
+      "name": "bootloader.bin.gz",
+      "offset": 0,
+      "size": 12758,
+      "sha256": "e9a54c782f93755dd80053f50857a5022fe094c553ef54b06441e029da8a9fbb"
+    },
+    {
+      "name": "partitions.bin.gz",
+      "offset": 32768,
+      "size": 146,
+      "sha256": "6a88d59601a83a16a19a08114b59d338324b8dec267d8b43e5d61ad56ec92102"
+    },
+    {
+      "name": "boot_app0.bin.gz",
+      "offset": 57344,
+      "size": 59,
+      "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0"
+    },
+    {
+      "name": "app.bin.gz",
+      "offset": 65536,
+      "size": 1043380,
+      "sha256": "b19a34ffa843d21c1a9b1f6d128973706ef952d1a1d9637a0123547f314451d4"
+    }
+  ]
+}

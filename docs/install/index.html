@@ -23,6 +23,8 @@ ol{padding-left:1.3em}li{margin-bottom:10px}a{color:#ffc928;text-underline-offse
 button{font:700 1.2rem "Atkinson Hyperlegible",system-ui,sans-serif;background:#ffc928;color:#2c2000;border:0;border-radius:10px;padding:16px 28px;box-shadow:0 6px 0 #c98f00;cursor:pointer;margin:14px 0 22px}
 button:active{transform:translateY(5px);box-shadow:0 1px 0 #c98f00}
 :focus-visible{outline:3px solid #f3f1e6;outline-offset:3px}
+progress{width:100%;height:18px;accent-color:#ffc928}
+[hidden]{display:none!important}
 </style>
 </head>
 <body><main>
@@ -34,10 +36,53 @@ button:active{transform:translateY(5px);box-shadow:0 1px 0 #c98f00}
 <li>Choose <b>Install Starbie</b>. Leave <b>Erase device</b> unticked to keep your level, best score and Wi-Fi.</li>
 <li>Wait about a minute, then press the small reset button on the board, or unplug it and plug it back in.</li>
 </ol>
-<esp-web-install-button manifest="manifest.json?v=220">
+<div id="getting"><progress id="bar" max="100" value="0" aria-label="Download progress"></progress><p id="got" role="status">Getting Starbie's newest code…</p><button id="again" type="button" hidden>Try again</button></div>
+<esp-web-install-button hidden>
 <button slot="activate">Install on my Starbie</button>
 <p slot="unsupported"><b>This browser can't install over USB.</b> Open this page in Chrome or Edge on a computer.</p>
 <p slot="not-allowed"><b>This page needs https to use USB.</b> Open <a href="https://starbie.senvor.dev/install/">the secure version</a>.</p>
 </esp-web-install-button>
+<p><b>Stuck, or does it keep disconnecting?</b> Unplug it, hold the tiny <b>B</b> button on the XIAO, plug it in while holding B, then let go after 3 seconds. Reload this page and install again.</p>
 <p>It works on the XIAO ESP32-C3 wired like <a href="https://github.com/Senvor/Starbie">Starbie's board</a>. When it's done, go to the <a href="../">remote</a>.</p>
-</main></body></html>
+</main>
+<script>
+'use strict';
+// Everything is downloaded and checked before the button shows up, so a slow or
+// dropped connection can't freeze an install halfway.
+const byId = id => document.getElementById(id);
+async function download(name, version, report) {
+  for (let attempt = 1; ; attempt++) {
+    const stop = new AbortController(); let quiet;
+    const heard = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), 15000); };  // 15 silent seconds: start over.
+    try {
+      heard();
+      const answer = await fetch(name + '?v=' + version, {signal: stop.signal});
+      if (!answer.ok) throw new Error(name + ' ' + answer.status);
+      const reader = answer.body.getReader(), pieces = []; let size = 0;
+      for (;;) { const {value, done} = await reader.read(); if (done) break; heard(); pieces.push(value); size += value.length; report(size); }
+      clearTimeout(quiet); return new Blob(pieces);
+    } catch (error) { clearTimeout(quiet); report(0); if (attempt >= 5) throw error; byId('got').textContent = 'The connection dropped. Trying again…'; await new Promise(done => setTimeout(done, 1500)); }
+  }
+}
+async function prepare() {
+  byId('again').hidden = true; byId('got').textContent = "Getting Starbie's newest code…";
+  try {
+    const info = await (await fetch('files.json?t=' + Date.now(), {cache: 'no-store'})).json();
+    const total = info.files.reduce((sum, file) => sum + file.size, 0), sizes = info.files.map(() => 0);
+    const parts = await Promise.all(info.files.map(async (file, i) => {
+      const packed = await download(file.name, info.version, size => { sizes[i] = size; const done = sizes.reduce((a, b) => a + b) / total * 100; byId('bar').value = done; byId('got').textContent = `Getting Starbie's newest code… ${Math.min(100, Math.round(done))}%`; });
+      const data = await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      const sum = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), b => b.toString(16).padStart(2, '0')).join('');
+      if (sum !== file.sha256) throw new Error(file.name + ' arrived damaged');
+      return {path: URL.createObjectURL(new Blob([data])), offset: file.offset};
+    }));
+    const manifest = {name: 'Starbie', version: info.version, new_install_prompt_erase: true, builds: [{chipFamily: 'ESP32-C3', improv: false, parts}]};
+    const button = document.querySelector('esp-web-install-button');
+    button.manifest = URL.createObjectURL(new Blob([JSON.stringify(manifest)], {type: 'application/json'}));
+    byId('getting').hidden = true; button.hidden = false;
+  } catch (error) { byId('got').textContent = "Couldn't download the code. Check your internet connection. (" + error.message + ')'; byId('again').hidden = false; }
+}
+byId('again').onclick = prepare;
+customElements.whenDefined('esp-web-install-button').then(prepare);
+</script>
+</body></html>
