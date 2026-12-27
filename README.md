@@ -88,7 +88,9 @@ Starbie has two buttons. Each one does something different when you tap it and w
 |---|---|---|---|---|
 | Pet | Open the menu | Play Star Catch | Stats | Settings |
 | Menu | Confirm the choice | Teach a move for the choice | Stats | Settings |
-| Stats and level | Open the menu | - | Next page | Settings |
+| Stats and top visitors | Open the menu | - | Next page | Settings |
+| Level | Try on the next hat | - | Next page | Settings |
+| Alarm or timer ringing | Stop it | - | Stop it | - |
 | Star Catch | Play again (after game over) | - | Back to the pet | - |
 | Settings | Change the value | - | Next setting | Back to the pet |
 
@@ -104,6 +106,16 @@ Hold **Button 1** to start. Tilt Starbie to slide the basket and catch the falli
 ### Levels
 
 Every menu action gives 2 XP and every star you catch gives 1 XP. Each level takes 25 XP. Your level, XP and best score are on the second stats page.
+
+Starbie grows up too. It's a baby until level 5, and from level 10 it's a grown-up with a scarf. It also gets hats: a bow at level 3, a cap at 5, a party hat at 7, a crown at 10, a halo at 15 and a wizard hat at 20. Tap Button 1 on the level page to try them on, or pick one on the remote page.
+
+### Nights and special days
+
+Once Starbie knows the time, the moon and stars come out from 22:00 to 6:00, it walks slower and yawns, and the LED dims. On special days like New Year, Holi, Diwali and your birthday (set it on the remote page) there are fireworks. The list is `SPECIAL_DAYS` at the top of `Starbie.ino`.
+
+### Alarm and timer
+
+Set them on the remote page. Starbie jumps and the screen flashes for up to 3 minutes, until you press a button or shake it. There is no speaker, so it makes no sound. The alarm needs Wi-Fi to know the time. The timer doesn't, but it's forgotten if the power goes out.
 
 ### Teach it your moves
 
@@ -132,11 +144,13 @@ Each action can have one move, of up to 2 seconds. The motion sensor's accelerat
 
 - **On an Android phone**, open it in Chrome and connect by Bluetooth. You can feed, pet, play, shake and make Starbie say something.
 - **On a computer**, open it in Chrome or Edge and connect by USB. Close the Arduino Serial Monitor first, since only one program can use the port.
-- **The real screen:** once connected by USB or Bluetooth, the page shows what is really on Starbie's screen, live. Online visitors don't get this, because your clock, weather and messages would be public. They see an animated Starbie instead.
+- **The real screen:** once connected by USB or Bluetooth, the page shows what is really on Starbie's screen, live. Online visitors see an animated Starbie instead, unless you tick "Let them see its real screen". That makes your clock, weather and messages public too.
 - **Its buttons and settings:** press the real Button 1 and Button 2 from the page, and change the brightness, sleep time, mood light and needs.
 - **Clock and weather:** connect by USB or Bluetooth, then enter your Wi-Fi name, password and city. The password is saved on the board only and is never in this repo. Over Bluetooth, the firmware only takes it from a phone or computer that was paired with the 6-digit code on Starbie's screen, so it's always encrypted. The home screen then shows the time and the weather, and when it rains or snows outside, it does on the screen too.
 
-- **Let anyone play:** with Wi-Fi set up, tick "Let anyone online play with my Starbie" on the page and share the link it shows. The link opens a separate, simpler page for playing. Visitors can feed, play, pet, nap, shake and write up to 20 letters on its screen, one thing every few seconds. A simple filter stops the worst words, links and phone numbers, but it can't catch everything. They also see how many people are there, each other's reactions, and Starbie's diary: the last 100 things that visitors did. They can't change settings, or see your city or Wi-Fi.
+- **Let anyone play:** with Wi-Fi set up, tick "Let anyone online play with my Starbie" on the page and share the link it shows. The link opens a separate, simpler page for playing. Visitors can feed, play, pet, nap, shake and write up to 20 letters on its screen, one thing every few seconds. A simple filter stops the worst words, links and phone numbers, but it can't catch everything. They also see how many people are there, each other's reactions, and Starbie's diary: the last 100 things that visitors did. They can't change settings, or see your Wi-Fi.
+- **Top visitors:** visitors can play Star Catch on their page. The best 5 scores are saved on Starbie and shown on its own screen, after the level page. The game runs in the visitor's browser, so somebody who knows how could send a fake score. You can clear the list on the remote page.
+- **Updates over Wi-Fi:** when there's a new version, the remote page shows an **Update now** button. Starbie downloads it from starbie.senvor.dev over a secure connection, checks it, and restarts. Everything it learned stays. If a new version crashes right after it starts, the old one comes back.
 
 Online play goes through a free public message server (HiveMQ), so treat everything Starbie sends there as public: its stats, its mood and whether it's switched on. It's off until you turn it on. Playing over Bluetooth needs no code, so anyone nearby could feed your pet. Changing Wi-Fi or online play and pressing its buttons does need the code. Turn PHONE off if you don't want that. Weather data comes from [Open-Meteo](https://open-meteo.com/). The XIAO needs its small clip-on antenna for all of this.
 
@@ -188,7 +202,7 @@ The firmware is one file, `Starbie.ino`.
 
 1. Open `Starbie.ino` in the [Arduino IDE](https://www.arduino.cc/en/software) with ESP32 board support installed, and pick the **Seeed XIAO ESP32-C3** board.
    Also set **Tools > USB CDC On Boot** to **Enabled**, since the green and blue LED pins (D6, D7) are also the serial pins.
-   Then set **Tools > Partition Scheme** to **No OTA (2MB APP/2MB SPIFFS)**, because the code with Wi-Fi and Bluetooth is too big for the default one. You need version 4 or newer of the ESP32 boards package.
+   Then set **Tools > Partition Scheme** to **No OTA (2MB APP/2MB SPIFFS)**, because the code with Wi-Fi and Bluetooth is too big for the default one. The real layout comes from `partitions.csv` next to the code: two places of 1.9 MB, so that Starbie can update itself over Wi-Fi. You need version 4 or newer of the ESP32 boards package.
 2. Install these libraries from **Sketch > Include Library > Manage Libraries** (click **Install All** when it asks about dependencies):
    - Adafruit GFX Library
    - Adafruit SSD1306
