@@ -146,6 +146,8 @@ Next I'll solder the LED with the 330 ohm resistors and check the colours, and t
 
 ### Day 4 (Starbie Grows Up)
 
+**1h 45m**
+
 The LED resistors and the DHT11 still haven't arrived, so instead of waiting I decided to max out the code. I used Claude to help me build all of this in one big update, 2.5.0.
 
 Starbie grows up now. It starts as a baby, turns into the normal one at level 5 and gets a scarf at level 10. It also unlocks hats as it levels up: a bow, a cap, a party hat, a crown, a halo and a wizard hat. These are the new screens, drawn by the real code on my PC:
