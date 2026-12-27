@@ -45,6 +45,8 @@ Since this is my second hardware project, I wanted to build something a bit more
 
 And yeah, I'm also trying to get that 3D printer prize lol. HalfLife gives me a reason to actually design, build and document my projects instead of leaving them as ideas.
 
+In the end I submitted it to [Forge](https://forge.hackclub.com) instead, because I liked it more.
+
 ## Features
 
 - **Tilt menu**: tilt Starbie to pick NAP, PLAY, FEED or PET, then press Button 1 to confirm.
