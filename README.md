@@ -32,7 +32,7 @@ Some of the things packed into it:
 - **Temperature and humidity** readings from the DHT11
 - **An OLED display** for the pet, the menu and the stats
 - **An RGB LED** that shows the pet's mood
-- **Two mechanical switches** (Gateron Milky Pro Yellow with Cherry-style keycaps) for input
+- **Two mechanical switches** (Gateron Milky Yellow Pro with Cherry-style keycaps) for input
 - **Stats saved to flash**, so your pet remembers you after a reset
 
 It's my build project for [Hack Club Forge](https://forge.hackclub.com/projects/5444). Everything you need to make your own is in this repo: the KiCad files, the gerbers, the BOM and the firmware.
