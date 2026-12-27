@@ -546,16 +546,18 @@ function gotPicture(bytes) {
 
 const encode = text => new TextEncoder().encode(text);
 // ---------- Talking to the board ----------
-function gotState(text) { try { const s = JSON.parse(text); if (typeof s.joy === 'number') { pet = {...pet, ...s}; if (link) link.seen = Date.now(); show(); } } catch (e) { /* half a message: the next one is complete */ } }
+function gotState(text) { try { const s = JSON.parse(text); if (typeof s.joy === 'number') { pet = {...pet, ...s}; if (link) link.seen = Date.now(); show(); } else if (link) link.problem = 'Empty status: ' + text.slice(0, 30); } catch (e) { if (link) link.problem = `Broken status, ${text.length} letters, ends with ${text.slice(-12)}`; /* half a message: the next one is complete */ } }
 function linked(newLink) {
   if (link) clearInterval(link.timer);
   link = newLink; link.seen = 0; real.at = 0; pet.screen = 0; delete pet.moves; delete pet.sleep; delete pet.ver; pet.teaching = 0; visitorMode(false); $('join').hidden = true; $('disconnect').hidden = false; document.documentElement.classList.add('linked');
   $('status').textContent = link.kind === 'usb' ? 'Connected by USB' : 'Connected by Bluetooth';
   $('wifiFields').disabled = !link.setup; if (!link.setup) $('wifiStatus').textContent = 'Your Starbie needs the newest code to do this over Bluetooth. Use USB, or "Install on a board" at the top.';
-  const mine = link; link.timer = setInterval(() => mine.poll().catch(() => {}), 1000);
+  const mine = link; link.timer = setInterval(() => mine.poll().catch(e => { mine.problem = e.message; }), 1000);
   // Ask for the next picture as soon as one is in, so a slow cable or phone just gets fewer.
   if (link.picture) (async () => { while (link === mine) { if (pet.screen && mine.seen) await mine.picture().catch(() => {}); await new Promise(done => setTimeout(done, 40)); } })();
-  setTimeout(() => { if (link === mine && !mine.seen) $('status').textContent = 'Connected, but Starbie is not answering. Does it have the newest code?'; }, 6000);
+  // Sometimes a Bluetooth connection is there but dead. A fresh one fixes that.
+  const check = () => { if (link !== mine || mine.seen) return; if (mine.again && mine.again()) { setTimeout(check, 16000); return; } $('status').textContent = `Connected, but Starbie is not answering. Unplug Starbie, plug it in and connect again. (${mine.problem || 'No answer at all'})`; };
+  setTimeout(check, 6000);
 }
 function unlinked(message) {
   if (!link) return; if (link.updating) message = UPDATING; clearInterval(link.timer); link = null; delete pet.ver; $('offer').hidden = true; $('join').hidden = false; $('press').hidden = true; $('disconnect').hidden = true; document.documentElement.classList.remove('linked');
@@ -700,9 +702,10 @@ $('bluetooth').onclick = async () => {
   let device; try { device = await navigator.bluetooth.requestDevice({filters: [{services: [SERVICE]}]}); } catch (e) { $('status').textContent = e.name === 'NotFoundError' ? 'No Starbie chosen' : "Couldn't use Bluetooth. Is it switched on?"; return; }
   const pause = ms => new Promise(done => setTimeout(done, ms));
   let part = null, closing = false, queue = Promise.resolve();
-  const inTurn = job => { const result = queue.then(job); queue = result.catch(() => {}); return result; };  // Bluetooth can only do one thing at a time.
+  const limit = work => Promise.race([work, pause(9000).then(() => { throw new Error('Bluetooth took too long'); })]);
+  const inTurn = (job, patient) => { const result = queue.then(() => patient ? job() : limit(job())); queue = result.catch(() => {}); return result; };  // Bluetooth can only do one thing at a time.
   const reach = async () => {
-    const service = await (await device.gatt.connect()).getPrimaryService(SERVICE), optional = id => service.getCharacteristic(id).catch(() => null);  // Older code has fewer.
+    const service = await (await device.gatt.connect()).getPrimaryService(SERVICE), optional = id => service.getCharacteristic(id).catch(e => { if (e.name === 'NotFoundError' || device.gatt.connected) return null; throw e; });  // Older code has fewer.
     part = {command: await service.getCharacteristic(COMMAND), state: await service.getCharacteristic(STATE), screen: await optional(SCREEN), secure: await optional(SECURE)};
   };
   const use = name => { if (!part || !part[name]) throw new Error('not connected'); return part[name]; };
@@ -710,11 +713,11 @@ $('bluetooth').onclick = async () => {
   // drop the connection while pairing, so keep trying for a while.
   const setup = async text => {
     let told = false; const note = setTimeout(() => { told = true; $('status').textContent = "Look at Starbie's screen and type its 6-digit code here."; }, 700), until = Date.now() + 75000;
-    try { for (;;) { try { await inTurn(() => use('secure').writeValueWithResponse(encode(text))); break; } catch (e) { if (closing || Date.now() > until || /reject|cancel|not authorized/i.test(e.message)) throw new Error('pairing'); await pause(1500); } }
+    try { for (;;) { try { await inTurn(() => use('secure').writeValueWithResponse(encode(text)), true); break; } catch (e) { if (closing || Date.now() > until || /reject|cancel|not authorized/i.test(e.message)) throw new Error('pairing'); await pause(1500); } }
       if (told && link === mineNow) { $('status').textContent = 'Connected by Bluetooth'; real.at = 0; }
     } finally { clearTimeout(note); }
   };
-  let mineNow = null;
+  let mineNow = null, fresh = 0;
   const lost = async () => {
     part = null; if (closing || link !== mineNow || !mineNow) return;
     if (mineNow.updating) return unlinked('');
@@ -728,6 +731,7 @@ $('bluetooth').onclick = async () => {
     send: text => inTurn(() => use('command').writeValueWithResponse(encode(text))),
     poll: () => inTurn(async () => { if (part) gotState(new TextDecoder().decode(await part.state.readValue())); }),
     picture: part.screen && (() => inTurn(async () => { if (!part || !part.screen) return; const v = await part.screen.readValue(); gotPicture(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); })),
+    again: () => { if (fresh++ > 1) return false; queue = Promise.resolve(); if (device.gatt.connected) device.gatt.disconnect(); else lost(); return true; },
     close: async () => { closing = true; device.gatt.disconnect(); }};
   linked(mineNow);
 };
