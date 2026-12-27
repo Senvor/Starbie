@@ -143,3 +143,25 @@ The best part is that anyone can play with my real Starbie from anywhere. But wh
 Visitors get their own yellow page with a diary of everything people did to Starbie. You can [play with mine here](https://starbie.senvor.dev/?pet=f1c981a7) if it's plugged in.
 
 Next I'll solder the LED with the 330 ohm resistors and check the colours, and the DHT11 goes in when it arrives. Then Starbie is finally done.
+
+### Day 4 (Starbie Grows Up)
+
+The LED resistors and the DHT11 still haven't arrived, so instead of waiting I decided to max out the code. I used Claude to help me build all of this in one big update, 2.5.0.
+
+Starbie grows up now. It starts as a baby, turns into the normal one at level 5 and gets a scarf at level 10. It also unlocks hats as it levels up: a bow, a cap, a party hat, a crown, a halo and a wizard hat. These are the new screens, drawn by the real code on my PC:
+
+<img src="assets/day4-new-screens.webp" alt="Six new screens: baby Starbie being petted, a grown-up with a scarf, the level page, the night sky, a new year greeting and the alarm" width="700" />
+
+I also added an alarm and a timer, which make Starbie jump around while the screen flashes. It has no speaker, so it's a silent alarm lol. At night the moon and stars come out and it starts yawning, and there are fireworks on days like New Year, Holi, Diwali and my birthday.
+
+Visitors can play Star Catch on their page now, and the best 5 scores show up on the real Starbie. I can also let them see its real screen, but I left that off, cause it would show everyone my clock, weather and messages.
+
+Starbie should also be able to update itself over WiFi now, so no more USB cable every time. The chip's memory is split in two halves for that, so if a new version crashes, the old one comes back. I haven't tested it for real yet, since there's no newer version to update to.
+
+After installing it, Bluetooth said "Connected, but Starbie is not answering". Starbie itself was fine, I could still see it live over WiFi, so it was just the Bluetooth connection. Now the page reconnects by itself when that happens, and it worked again after that. Then I reached level 7 and got the party hat:
+
+<img src="assets/day4-party-hat.webp" alt="The visitor page, live with the real Starbie in its party hat" width="600" />
+
+I'm also thinking of adding a battery later. The PCB isn't designed for one, but the XIAO has a charger built in and battery pads on its underside, so it should work.
+
+Next is still the LED with the 330 ohm resistors and the DHT11, whenever they decide to show up.
