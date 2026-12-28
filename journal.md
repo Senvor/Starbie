@@ -172,11 +172,9 @@ Next is still the LED with the 330 ohm resistors and the DHT11, whenever they de
 
 **1h 45m**
 
-Still no LED resistors and no DHT11, so I went back to the code. My friends said they found like 100 bugs, so I used Claude to help me hunt bugs, make the code smaller and add a lot of new stuff.
+Still no LED resistors and no DHT11, so I went back to the code. My friends said they found like 100 bugs, so I started hunting for bugs, made the code smaller and added a lot of new stuff.
 
 The best one: if you keep feeding Starbie when it's full, it gets bigger with every bite, and the third one makes it explode. You lose a whole level and it floats around as a ghost for a minute. There's also a food menu now, it can get sick from too much junk food, it poops, and sometimes a UFO shows up.
-
-<img src="assets/day5-new-screens.webp" alt="Six new screens: a swollen Starbie, the explosion, an angry Starbie, focus mode, the water reminder and a dream" width="700" />
 
 Then it felt like too much, so I took some of it out again. It doesn't run away or puke anymore, and there are 8 badges instead of 16.
 
@@ -191,5 +189,7 @@ I fixed a few things that annoyed me:
 New in 2.7.0: a focus mode where it puts glasses on and studies with me, a water reminder, dreams while it naps, and moods that last until the next day. The screen on the website works like a touchscreen now too, so I can tap Starbie to pet it or swipe to throw it.
 
 The new version passed all the tests on the PC, but I still have to try it on the real board.
+
+<img src="assets/day5-new-screens.webp" alt="Six new screens: a swollen Starbie, the explosion, an angry Starbie, focus mode, the water reminder and a dream" width="700" />
 
 The code is pretty much done now. I'm just waiting for the 330 ohm resistors and the DHT11, and then Starbie is finally finished.
