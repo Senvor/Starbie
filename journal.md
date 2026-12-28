@@ -170,6 +170,8 @@ Next is still the LED with the 330 ohm resistors and the DHT11, whenever they de
 
 ### Day 5 (Starbie Gets Moody)
 
+**1h 45m**
+
 Still no LED resistors and no DHT11, so I went back to the code. My friends said they found like 100 bugs, so I used Claude to help me hunt bugs, make the code smaller and add a lot of new stuff.
 
 The best one: if you keep feeding Starbie when it's full, it gets bigger with every bite, and the third one makes it explode. You lose a whole level and it floats around as a ghost for a minute. There's also a food menu now, it can get sick from too much junk food, it poops, and sometimes a UFO shows up.
