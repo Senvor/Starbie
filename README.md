@@ -11,10 +11,8 @@ A star-shaped PCB pet you tilt, shake and feed, with an OLED face, a mood LED an
 **[Play with mine](https://starbie.senvor.dev/?pet=f1c981a7)** · **[Remote](https://starbie.senvor.dev/)** · **[Install](https://starbie.senvor.dev/install/)** · **[About](https://senvor.dev/projects/starbie/)** · **[Build journal](journal.md)**
 
 <!-- VIDEO: YouTube demo link -->
-**Demo video:** coming soon
-
 <!-- PHOTO: finished Starbie, front (hero photo) -->
-*(photo of the finished build coming soon)*
+*Demo video and photos of the finished build coming soon.*
 
 <img src="assets/render.png" alt="Starbie 3D render with all parts mounted" width="800" />
 
@@ -24,14 +22,12 @@ A star-shaped PCB pet you tilt, shake and feed, with an OLED face, a mood LED an
 
 ## What is it?
 
-Starbie is a small interactive device built around the XIAO ESP32-C3. It uses a bunch of sensors and other components to make it actually do stuff.
+Starbie is a small digital pet built around the XIAO ESP32-C3. It lives on its own star-shaped PCB:
 
-Some of the things packed into it:
-
-- **Movement detection** using the MPU6050, so you steer the menu by tilting and play by shaking
-- **Temperature and humidity** readings from the DHT11
-- **An OLED display** for the pet, the menu and the stats
-- **An RGB LED** that shows the pet's mood
+- **MPU6050** for movement, so you steer the menu by tilting and play by shaking
+- **DHT11** for the room's temperature and humidity
+- **0.96" OLED** for the pet, the menus and the stats
+- **RGB LED** that shows the pet's mood
 - **Two mechanical switches** (Gateron Milky Yellow Pro with Cherry-style keycaps) for input
 - **Stats saved to flash**, so your pet remembers you after a reset
 
@@ -41,16 +37,16 @@ It's my build project for [Hack Club Forge](https://forge.hackclub.com/projects/
 
 I made Starbie for [HalfLife](https://halflife.hackclub.com), following their Week 1 PCB design tutorial.
 
-Since this is my second hardware project, I wanted to build something a bit more interesting than my first one. Starbie is a tiny motion-controlled digital pet, basically a desktop Tamagotchi (totally not a Starboy).
+It's my second hardware project, so I wanted to build something more interesting than my first one. Starbie is a tiny motion-controlled digital pet, basically a desktop Tamagotchi (totally not a Starboy).
 
-And yeah, I'm also trying to get that 3D printer prize lol. HalfLife gives me a reason to actually design, build and document my projects instead of leaving them as ideas.
+And yeah, I was also trying to get that 3D printer prize lol. HalfLife gave me a reason to actually design, build and document my projects instead of leaving them as ideas.
 
 In the end I submitted it to [Forge](https://forge.hackclub.com) instead, because I liked it more.
 
 ## Features
 
-- **Tilt menu**: tilt Starbie to pick NAP, PLAY, FEED or PET, then press Button 1 to confirm.
-- **Real physics**: Starbie rolls when you tilt it, flies around and bonks the walls when you shake it, and gets angry if you overdo it.
+- **Tilt menu**: tilt to pick NAP, PLAY, FEED or PET, then press Button 1.
+- **Real physics**: it rolls when you tilt it, bonks the walls when you shake it, and gets angry if you overdo it.
 - **Focus mode and water reminders**: it studies with you, and reminds you to drink.
 - **Moods and dreams**: it remembers how you treated it yesterday, and dreams while it naps.
 - **Star Catch**: a tilt game where you catch falling stars, with your best score saved.
@@ -58,12 +54,10 @@ In the end I submitted it to [Forge](https://forge.hackclub.com) instead, becaus
 - **Teach it your moves**: a tiny neural network on the ESP32-C3 learns a move you make up and links it to an action.
 - **Overfeed it and it explodes**: 4 foods, a ghost, sickness, poop, and random visits from a UFO.
 - **8 badges** to find.
-- **Mood LED**: the RGB LED shows if Starbie is hungry, tired, bored or happy.
 - **Nights and special days**: moon and stars at night, fireworks on special days and your birthday.
-- **Alarm and timer** set from the remote page.
-- **Phone remote**: a web page that talks to Starbie over Bluetooth or USB, with clock, weather and its real screen live.
+- **Phone remote**: a web page that talks to Starbie over Bluetooth or USB, with its real screen live, clock, weather, alarm and timer.
 - **Online play**: share a link and anyone can feed and play with your Starbie, with a visitor diary and top scores.
-- **Updates over Wi-Fi** from the remote page, and a browser installer so you don't need the Arduino IDE.
+- **Updates over Wi-Fi**, and a browser installer so you don't need the Arduino IDE.
 
 <div align="center">
   <img src="assets/day3-visitor-page.webp" alt="The visitor page, live with the real Starbie" width="600" />
@@ -73,37 +67,23 @@ In the end I submitted it to [Forge](https://forge.hackclub.com) instead, becaus
 
 ## Hardware
 
-### The Schematic
+### Schematic
 
-The schematic was made in KiCad and shows how all the components are connected to the XIAO ESP32-C3.
+Made in KiCad. It shows how every part connects to the XIAO ESP32-C3.
 
 <div align="center">
 <img src="assets/schematic.png" alt="Schematic" width="700">
 </div>
 
-### The PCB Design
+### PCB
 
-I designed the board using KiCad, with a custom shape and footprints for the components.
+I designed the board in KiCad, with a custom star shape and footprints for the parts.
 
 <div align="center">
   <img src="assets/PCB.png" alt="Starbie PCB layout in KiCad" width="700" />
 </div>
 
-### Design files
-
-| File | What it is |
-|---|---|
-| [pcb/Starbie.kicad_pro](pcb/Starbie.kicad_pro) | KiCad project, open this one |
-| [pcb/Starbie.kicad_sch](pcb/Starbie.kicad_sch) | Schematic (editable source) |
-| [pcb/Starbie.kicad_pcb](pcb/Starbie.kicad_pcb) | PCB layout (editable source) |
-| [output files/Starbie.zip](output%20files/Starbie.zip) | Gerbers and drill files, ready to send to a PCB maker |
-| [BOM.csv](BOM.csv) | Bill of materials |
-| [Starbie.ino](Starbie.ino) | The firmware |
-| [partitions.csv](partitions.csv) | Flash layout the firmware uses |
-
-`Starbie.zip` has the copper, mask, paste and silkscreen layers for both sides, the edge cuts, the job file and the plated and non-plated drill files.
-
-### Wiring (pins)
+### Wiring
 
 | Part | XIAO pin | ESP32-C3 GPIO |
 |---|---|---|
@@ -118,15 +98,19 @@ I designed the board using KiCad, with a custom shape and footprints for the com
 
 The RGB LED is common anode (tied to 3.3V), so the firmware uses inverted PWM: 0 is fully on and 255 is off. The OLED is expected at I2C address `0x3C` and the MPU6050 at `0x68` or `0x69`. The firmware reads the MPU6050 directly, so boards with a compatible clone chip work too.
 
+The RGB LED is common anode (tied to 3.3V), so the firmware uses inverted PWM: 0 is fully on and 255 is off. The OLED is expected at I2C address `0x3C` and the MPU6050 at `0x68` or `0x69`. The firmware reads the MPU6050 directly, so boards with a compatible clone chip work too.
+
 ### Fabrication
 
-Here's the final manufacturing quote and preview from Robu before it becomes reality:
+The board was made through Robu's online PCB service. This is the quote and preview:
 
 <div align="center">
-    <img src="assets/Robu.png" alt="Robu" width="800"/>
+    <img src="assets/Robu.png" alt="Robu PCB quote and preview" width="800"/>
 </div>
 
-## Bill Of Materials
+`output files/Starbie.zip` has the copper, mask, paste and silkscreen layers for both sides, the edge cuts, the job file and the plated and non-plated drill files.
+
+## Bill of Materials
 
 Also in [BOM.csv](BOM.csv). Grouped by supplier. Subtotals exclude shipping. StacksKB prices are what was actually charged (₹ converted at the payment rate, 1 INR = $0.01167).
 
@@ -149,49 +133,45 @@ Also in [BOM.csv](BOM.csv). Grouped by supplier. Subtotals exclude shipping. Sta
 | Other shipping (Hubtronics + Robu) | 1 | | | $2.38 | |
 | **Grand total** | | | | **$40.45** | |
 
-## How to build it
+## How to Build It
 
 ### 1. Order the PCB
 
-Upload [output files/Starbie.zip](output%20files/Starbie.zip) to a PCB maker. I got mine made through Robu's online PCB service (it's in the BOM).
+Upload [output files/Starbie.zip](output%20files/Starbie.zip) to a PCB maker. I used Robu's online PCB service (it's in the BOM).
 
 ### 2. Get the parts
 
-Everything is in the [Bill Of Materials](#bill-of-materials). One shop didn't have it all, so I bought from Hubtronics, Robu and StacksKB. The XIAO ESP32-C3 also needs its small clip-on antenna for Wi-Fi and Bluetooth.
+Everything is in the [Bill of Materials](#bill-of-materials). No single shop had it all, so I bought from Hubtronics, Robu and StacksKB. The XIAO also needs its small clip-on antenna for Wi-Fi and Bluetooth.
 
 ### 3. Solder it
 
-1. Solder the MPU6050, the OLED and the XIAO to the board. Don't just push them onto pin headers and hope, loose pins barely touch the holes and the display stays blank.
+1. Solder the MPU6050, the OLED and the XIAO to the board. Don't just push them onto pin headers and hope: loose pins barely touch the holes and the display stays blank.
 2. Heat the pin and the ring together, then feed the solder in. Don't melt it on the iron, and don't sit right above the smoke.
 3. Solder the two switches and put the keycaps on.
-4. Solder the RGB LED with the 330Ω resistors, and the DHT11 with the 10kΩ resistor. Check the [schematic](assets/schematic.png) for which one goes where.
+4. Solder the RGB LED with the 330Ω resistors, and the DHT11 with the 10kΩ resistor. The [schematic](assets/schematic.png) shows which goes where.
 5. Clip the antenna onto the XIAO.
 
 ### 4. Flash the firmware
 
-**The easy way:** open [starbie.senvor.dev/install](https://starbie.senvor.dev/install/) in Chrome or Edge on a computer, plug Starbie in by USB and follow the steps. If it can't connect, unplug the USB cable, hold the tiny **B** button on the XIAO, plug it back in while holding B, count to 3, then let go. The install carries on by itself.
+**The easy way:** open [starbie.senvor.dev/install](https://starbie.senvor.dev/install/) in Chrome or Edge on a computer, plug Starbie in by USB and follow the steps. If it can't connect, unplug it, hold the tiny **B** button on the XIAO, plug it back in while holding B, count to 3, then let go. The install carries on by itself.
 
 **With the Arduino IDE:** the firmware is one file, `Starbie.ino`.
 
-1. Open `Starbie.ino` in the [Arduino IDE](https://www.arduino.cc/en/software) with ESP32 board support installed, and pick the **Seeed XIAO ESP32-C3** board.
-   Also set **Tools > USB CDC On Boot** to **Enabled**, since the green and blue LED pins (D6, D7) are also the serial pins.
-   Then set **Tools > Partition Scheme** to **No OTA (2MB APP/2MB SPIFFS)**, because the code with Wi-Fi and Bluetooth is too big for the default one. The real layout comes from `partitions.csv` next to the code: two places of 1.9 MB, so that Starbie can update itself over Wi-Fi. You need version 4 or newer of the ESP32 boards package.
-2. Install these libraries from **Sketch > Include Library > Manage Libraries** (click **Install All** when it asks about dependencies):
-   - Adafruit GFX Library
-   - Adafruit SSD1306
-   - DHT sensor library
-3. Change anything you want in the **BEGINNER SETTINGS** section at the top (pins, starting stats, tilt directions, the pet sprite).
-4. Upload.
+1. Install ESP32 board support (version 4 or newer) and pick the **Seeed XIAO ESP32-C3** board.
+2. Set **Tools > USB CDC On Boot** to **Enabled**, since the green and blue LED pins (D6, D7) are also the serial pins.
+3. Set **Tools > Partition Scheme** to **No OTA (2MB APP/2MB SPIFFS)**, because the code is too big for the default. The real layout comes from `partitions.csv` next to the code: two 1.9 MB slots, so Starbie can update itself over Wi-Fi.
+4. Install **Adafruit GFX Library**, **Adafruit SSD1306** and **DHT sensor library** from the Library Manager (click **Install All** for dependencies).
+5. Change anything you like in the **BEGINNER SETTINGS** section at the top (pins, starting stats, tilt directions, the pet sprite), then upload.
 
 Want a fresh pet? Set `RESET_SAVED_PET_ON_BOOT` to `true`, upload once, then set it back to `false`.
 
 ### 5. Connect the remote
 
-Open [starbie.senvor.dev](https://starbie.senvor.dev) and connect by USB or Bluetooth. From there you can set up Wi-Fi, the clock, weather and online play. More about it below.
+Open [starbie.senvor.dev](https://starbie.senvor.dev) and connect by USB or Bluetooth. From there you can set up Wi-Fi, the clock, weather and online play.
 
 ## Build
 
-These are from the build so far. The full story, with timelapses, is in the [build journal](journal.md).
+Photos from the build so far. The full story, with timelapses, is in the [build journal](journal.md).
 
 <div align="center">
   <img src="assets/pcb-arrived.jpg" alt="Starbie PCB with the XIAO ESP32-C3, MPU-6050 and LED fitted on pin headers" width="500" />
@@ -208,17 +188,10 @@ These are from the build so far. The full story, with timelapses, is in the [bui
 </div>
 
 <!-- PHOTO: finished Starbie, front, switched on -->
-*(photo of the finished build coming soon)*
-
 <!-- PHOTO: finished Starbie, back -->
-*(photo of the back of the finished build coming soon)*
-
 <!-- PHOTO: finished Starbie in hand, showing the mood LED -->
-*(photo of Starbie in use coming soon)*
 
-## How to use
-
-The firmware is written for the XIAO ESP32-C3 and handles Starbie's sensors, display, RGB LED and buttons. It reads movement data from the MPU6050 and temperature and humidity from the DHT11, with the OLED used to display information.
+## How to Use It
 
 ### Buttons
 
@@ -237,81 +210,19 @@ The firmware is written for the XIAO ESP32-C3 and handles Starbie's sensors, dis
 | Focus | - | - | - | Stop |
 | Alarm, timer or water reminder | Stop it | - | Stop it | - |
 
-- **Pages close by themselves** after 12 seconds, so Starbie always comes back.
-- **Both buttons together** turn the screen off. Once it has been lying still for 3 seconds, picking it up wakes it. Any button does too.
-- **Shake** Starbie on the pet screen to play with it.
-
-Both buttons are debounced in software (30 ms), and a hold is 0.7 seconds.
-
-### Star Catch
-
-Hold **Button 1** and tilt right to **STARS**, then press Button 1. Tilt Starbie to slide the basket and catch the falling stars. They get faster with every catch, and three misses end the round. Finishing a round gives joy and XP but costs 5 energy, and your best score is saved.
-
-### Levels
-
-Every menu action gives 2 XP and every star you catch gives 1 XP. Each level takes 25 XP. Your level, XP and best score are on the second stats page.
-
-Starbie grows up too. It's a baby until level 5, and from level 10 it's a grown-up with a scarf. It also gets hats: a bow at level 3, a cap at 5, a party hat at 7, a crown at 10, a halo at 15 and a wizard hat at 20. Tap Button 1 on the level page to try them on, or pick one on the remote page.
-
-### Nights and special days
-
-Once Starbie knows the time, the moon and stars come out from 22:00 to 6:00, it walks slower and yawns, and the LED dims. On special days like New Year, Holi, Diwali and your birthday (set it on the remote page) there are fireworks. The list is `SPECIAL_DAYS` at the top of `Starbie.ino`.
-
-### Alarm and timer
-
-Set them on the remote page. Starbie jumps and the screen flashes for up to 3 minutes, until you press a button or shake it. There is no speaker, so it makes no sound. The alarm needs Wi-Fi to know the time. The timer doesn't, but it's forgotten if the power goes out.
-
-### Teach it your moves
-
-Starbie can learn moves that you make up, with a tiny neural network that runs and learns on the ESP32-C3 itself.
-
-1. Open the menu, tilt to an action and **hold Button 1**. You can also start from the [remote page](https://starbie.senvor.dev).
-2. Hold still for a moment, then do your move. Do it 5 times, and stop after each one.
-3. Wait a few seconds while it learns. From then on, doing that move on the pet screen does that action.
-
-Each action can have one move, of up to 2 seconds. The motion sensor's acceleration and turning become 73 numbers, which go through 16 neurons to 5 answers: one for each action, and "none of these". Your 5 examples are varied a little to make more, and invented wrong moves teach it what to ignore. The examples are saved on the board, and it learns from them again each time it's switched on.
-
-### Settings
-
-| Setting | Choices | What it does |
-|---|---|---|
-| BRIGHT | LOW, MID, MAX | Screen brightness |
-| SLEEP | OFF, 1 MIN, 5 MIN | Turns the screen off when nothing happens |
-| NEEDS | OFF, ON | When ON, every stat drops by 1 every 5 minutes, so Starbie needs looking after |
-| LIGHT | OFF, ON | The mood LED |
-| BLUETOOTH | OFF, ON | Lets a phone or computer connect without a cable |
-| ONLINE | OFF, ON | Lets anyone with your link play with Starbie over the internet |
-
-### Phone remote, clock and weather
-
-[starbie.senvor.dev](https://starbie.senvor.dev) is a remote for Starbie. The page is in the `docs` folder and needs no server or account. You can also [install the ready-made code](https://starbie.senvor.dev/install/) from Chrome or Edge on a computer, without the Arduino IDE.
-
-- **On an Android phone**, open it in Chrome and connect by Bluetooth. You can feed, pet, play, shake and make Starbie say something.
-- **On a computer**, open it in Chrome or Edge and connect by USB. Close the Arduino Serial Monitor first, since only one program can use the port.
-- **The real screen:** once connected by USB or Bluetooth, the page shows what is really on Starbie's screen, live. Online visitors see an animated Starbie instead, unless you tick "Let them see its real screen". That makes your clock, weather and messages public too.
-- **A touchscreen:** connected by USB or Bluetooth, the screen on the page works like a touchscreen. Tap Starbie to pet it, hold it for the menu, swipe it to throw it, tap the floor to send it there, kick the ball, tap the poop to clean it, and tap anything in the menus. For Star Catch, drag your finger.
-- **Its buttons and settings:** press the real Button 1 and Button 2 from the page, and change the brightness, sleep time, mood light and needs.
-- **Clock and weather:** connect by USB or Bluetooth, then enter your Wi-Fi name, password and city. The password is saved on the board only and is never in this repo. Over Bluetooth, the firmware only takes it from a phone or computer that was paired with the 6-digit code on Starbie's screen, so it's always encrypted. The home screen then shows the time and the weather, and when it rains or snows outside, it does on the screen too.
-
-- **Let anyone play:** with Wi-Fi set up, tick "Let anyone online play with my Starbie" on the page and share the link it shows. The link opens a separate, simpler page for playing. Visitors can feed, play, pet, nap, shake and write up to 20 letters on its screen, one thing every few seconds. A simple filter stops the worst words, links and phone numbers, but it can't catch everything. They also see how many people are there, each other's reactions, and Starbie's diary: the last 100 things that visitors did. They can't change settings, or see your Wi-Fi.
-- **Top visitors:** visitors can play Star Catch on their page. The best 5 scores are saved on Starbie and shown on its own screen, after the level page. The game runs in the visitor's browser, so somebody who knows how could send a fake score. You can clear the list on the remote page.
-- **Updates over Wi-Fi:** when there's a new version, the remote page shows an **Update now** button. Starbie downloads it from starbie.senvor.dev over a secure connection, checks it, and restarts. Everything it learned stays. If a new version crashes right after it starts, the old one comes back.
-
-Online play goes through a free public message server (HiveMQ), so treat everything Starbie sends there as public: its stats, its mood and whether it's switched on. It's off until you turn it on. Playing over Bluetooth needs no code, so anyone nearby could feed your pet. Changing Wi-Fi or online play and pressing its buttons does need the code. Turn BLUETOOTH off if you don't want that. Weather data comes from [Open-Meteo](https://open-meteo.com/). The XIAO needs its small clip-on antenna for all of this.
+- Pages close by themselves after 12 seconds, so Starbie always comes back.
+- **Both buttons together** turn the screen off. Once it has been lying still for 3 seconds, picking it up wakes it, and so does any button.
+- Buttons are debounced in software (30 ms), and a hold is 0.7 seconds.
 
 ### Tilt menu
 
-1. Press **Button 1** to open the menu. The way you are holding Starbie at that moment becomes the centre.
-2. Tilt Starbie. The MPU6050 accelerometer moves a ball around the screen. The screen is split into four sectors by two diagonal lines: **NAP** (top), **PLAY** (right), **FEED** (bottom) and **PET** (left).
-3. The sector in the direction you tilt is highlighted. A small dead zone in the middle means nothing is highlighted until you tilt past it.
-4. Press **Button 1** again to confirm. If nothing is highlighted, nothing happens and the menu stays open.
-5. Tapping **Button 2** while the menu is open leaves the menu without choosing anything.
+1. Press **Button 1**. The way you're holding Starbie right then becomes the centre.
+2. Tilt it. A ball moves around the screen, which is split into four sectors: **NAP** (top), **PLAY** (right), **FEED** (bottom) and **PET** (left). There's a small dead zone in the middle.
+3. Press **Button 1** again to pick the highlighted one. **Button 2** leaves without picking.
+
+**FEED** opens a second menu: **COOKIE** (top), **CAKE** (right), **APPLE** (bottom) and **CHILLI** (left). While Starbie is sick, **MEDS** takes the cake's place, and while there's poop on the floor, PET turns into **CLEAN**.
 
 Holding **Button 1** opens the fun menu instead: **FOCUS** (top), **STARS** (right), **BADGES** (bottom) and **TOP 5** (left), the best visitors at Star Catch.
-
-**FEED** opens a second menu with **COOKIE** (top), **CAKE** (right), **APPLE** (bottom) and **CHILLI** (left). However you hold Starbie at that moment becomes the new centre. While Starbie is sick, **MEDS** takes the cake's place. While there is poop on the floor, PET turns into **CLEAN**.
-
-Which physical tilt direction moves the ball to which sector depends on how the MPU6050 is mounted. If the ball moves the wrong way, change `SWAP_MPU_AXES`, `MENU_X_DIRECTION` or `MENU_Y_DIRECTION` at the top of `Starbie.ino`. If the picture is upside down, change `SCREEN_ROTATION`.
 
 Each action changes the pet's three stats (each stays between 0 and 100):
 
@@ -325,48 +236,68 @@ Each action changes the pet's three stats (each stays between 0 and 100):
 | CHILLI | +8 | +15 | +8 | Starbie breathes fire |
 | PET | +7 | 0 | 0 | A hand strokes Starbie's head while hearts float up |
 
-**Tilt:** the home screen has real physics. Tilt Starbie about 30 degrees for a moment and it slides off its feet and rolls to whichever side is down, then stands up again when you hold it level. A toy ball lies around too: it rolls with the tilt, bounces off the walls and off Starbie, and gets kicked when Starbie walks into it.
+If the ball moves the wrong way, change `SWAP_MPU_AXES`, `MENU_X_DIRECTION` or `MENU_Y_DIRECTION` at the top of `Starbie.ino`. If the picture is upside down, change `SCREEN_ROTATION`.
 
-**Shake:** on the pet screen, a real shake (to and fro, so not the knock of putting it down) gives +5 joy, −2 energy and −1 fullness, wakes a sleeping pet, and has a 0.65 second cooldown. Starbie also goes flying: it falls towards whichever side is really down, bounces off the walls, spins when it rubs along them, counts its bonks, and ends up dizzy. The `PHYSICS_` settings at the top of `Starbie.ino` change how wild it is. Shaking does nothing while the menu or stats screen is open.
+### Tilt and shake
 
-Stats are saved to flash after every action and every shake, so Starbie remembers them after a reset. Stats only drain over time if you turn NEEDS on in the settings.
+**Tilt** it about 30 degrees and Starbie slides off its feet and rolls to whichever side is down, then stands up when you hold it level. A toy ball rolls around too, bouncing off the walls and off Starbie.
 
-### Focus and water
+**Shake** it on the pet screen (a real to and fro, not the knock of putting it down) for +5 joy, −2 energy and −1 fullness, with a 0.65 second cooldown. It also wakes a sleeping pet. Starbie goes flying, bounces off the walls, counts its bonks and ends up dizzy. The `PHYSICS_` settings at the top of `Starbie.ino` change how wild it gets.
 
-**Focus:** hold Button 1 and tilt up, or pick your own time on the remote page. Starbie puts its glasses on and reads for 25 minutes while you study. Pick it up and it gets mad. You get 10 XP at the end, and 5 more if you left it alone. Visitors can't disturb you.
+Stats are saved to flash after every action and shake. They only drain over time if you turn NEEDS on in the settings.
 
-**Water:** every hour between 8:00 and 22:00, Starbie asks you to drink something. Have a glass, then press any button. It counts them for the day. Change how often it asks, or turn it off, on the remote page.
+### Star Catch and levels
 
-### Moods and dreams
+Hold **Button 1**, tilt right to **STARS** and press Button 1. Tilt to slide the basket and catch the falling stars. They get faster with every catch, and three misses end the round. A round gives joy and XP, costs 5 energy, and your best score is saved.
 
-**It gets angry** when you
+Every menu action gives 2 XP and every star gives 1 XP. Each level takes 25 XP. Starbie is a baby until level 5, and from level 10 it's a grown-up with a scarf. Hats unlock at levels 3 (bow), 5 (cap), 7 (party hat), 10 (crown), 15 (halo) and 20 (wizard hat). Tap Button 1 on the level page to try them on, or pick one on the remote page.
 
-- bonk it 6 times in one go, shake it 3 times in 25 seconds, or hold it upside down
-- wake it from its nap
-- pet it or play with it 6 times within 30 seconds
-- let it starve, get very bored, or leave 3 poops on the floor
+### Teach it your moves
 
-It stomps around with steam coming out for 20 seconds and won't play or nap. Pet it or feed it to be forgiven.
+1. Open the menu, tilt to an action and **hold Button 1** (or start from the [remote page](https://starbie.senvor.dev)).
+2. Hold still for a moment, then do your move. Do it 5 times, stopping after each one.
+3. Wait a few seconds while it learns. From then on, that move on the pet screen does that action.
 
-**It remembers how you treat it.** Be nice all day and it's cheerful the whole next day. Be mean and it wakes up grumpy, until you do 5 nice things. This needs the clock.
+Each action can have one move of up to 2 seconds. The sensor's acceleration and turning become 73 numbers, which go through 16 neurons to 5 answers: one per action, plus "none of these". Your 5 examples are varied a little to make more, and made-up wrong moves teach it what to ignore. The examples are saved on the board, and it learns from them again every time it's switched on.
 
-**It dreams** while it naps, about cookies, flying, you, aliens, being a fish, or a nightmare, and tells you about it when it wakes up.
+### Focus, water, alarm and timer
+
+- **Focus:** hold Button 1 and tilt up, or pick your own time on the remote page. Starbie puts its glasses on and reads for 25 minutes while you study. Pick it up and it gets mad. You get 10 XP at the end, and 5 more if you left it alone. Visitors can't disturb you.
+- **Water:** every hour between 8:00 and 22:00, it asks you to drink something. Press any button once you have. Change how often, or turn it off, on the remote page.
+- **Alarm and timer:** set them on the remote page. Starbie jumps and the screen flashes for up to 3 minutes, until you press a button or shake it. There's no speaker, so no sound. The alarm needs Wi-Fi for the time. The timer doesn't, but it's forgotten if the power goes out.
+
+### Moods, dreams and nights
+
+**It gets angry** when you bonk it 6 times in one go, shake it 3 times in 25 seconds, hold it upside down, wake it from a nap, pet or play with it 6 times in 30 seconds, or let it starve, get very bored or leave 3 poops on the floor. It stomps around with steam coming out for 20 seconds and won't play or nap. Pet it or feed it to be forgiven.
+
+**It remembers how you treat it.** Be nice all day and it's cheerful the whole next day. Be mean and it wakes up grumpy until you do 5 nice things. This needs the clock.
+
+**It dreams** while it naps, about cookies, flying, you, aliens, being a fish, or a nightmare, and tells you when it wakes up.
+
+**Nights and special days:** once it knows the time, the moon and stars come out from 22:00 to 6:00, it walks slower and yawns, and the LED dims. On New Year, Holi, Diwali, your birthday (set on the remote page) and the other days in `SPECIAL_DAYS` there are fireworks.
 
 ### What can go wrong
 
-- **It explodes.** Feed it when it's already 100% full and it gets bigger with every bite. The third meal is one too many: it eats it all, swells up and explodes. It loses a whole level, and floats around as a ghost for a minute. Online visitors can't make this happen.
+- **It explodes.** Feed it when it's already 100% full and it grows with every bite. The third meal is one too many: it swells up and explodes, loses a whole level, and floats around as a ghost for a minute. Online visitors can't make this happen.
 - **It gets sick** from 5 cookies or cakes without an apple in between. It loses joy and energy and won't play until you give it MEDS.
 - **It poops** a while after a meal, and gets sadder until you clean up.
 
-Every few minutes something nice can happen too: a UFO borrows it, a butterfly comes by, or a gift lands. All the numbers are at the top of `Starbie.ino`.
+Nice things happen too: a UFO borrows it, a butterfly comes by, or a gift lands. There are also 8 badges to find (hold Button 1 and tilt down). All the numbers are at the top of `Starbie.ino`.
 
-### Badges
+### Settings
 
-There are 8 badges to find. Hold Button 1 and tilt down to see them, or look on the remote page.
+| Setting | Choices | What it does |
+|---|---|---|
+| BRIGHT | LOW, MID, MAX | Screen brightness |
+| SLEEP | OFF, 1 MIN, 5 MIN | Turns the screen off when nothing happens |
+| NEEDS | OFF, ON | When ON, every stat drops by 1 every 5 minutes, so Starbie needs looking after |
+| LIGHT | OFF, ON | The mood LED |
+| BLUETOOTH | OFF, ON | Lets a phone or computer connect without a cable |
+| ONLINE | OFF, ON | Lets anyone with your link play with Starbie over the internet |
 
-### Status LED
+### Mood LED
 
-The RGB LED shows Starbie's mood. The firmware checks the stats in this order and shows the first one that matches:
+The firmware checks the stats in this order and shows the first one that matches:
 
 | Colour | Condition | Meaning |
 |---|---|---|
@@ -376,31 +307,42 @@ The RGB LED shows Starbie's mood. The firmware checks the stats in this order an
 | Sickly green | It's sick | Needs medicine |
 | Green | None of the above (all three stats are above 25) | Happy |
 
-If more than one stat is low, the first row that matches wins (yellow, then blue, then red). The mood colours breathe slowly and fade into each other. The LED also joins in with what is happening: orange while eating, pink while being petted, dim purple while napping, flashing red while angry, teal while you focus, blue when it's time to drink, and a rainbow while playing, tumbling or levelling up.
+The colours breathe slowly and fade into each other. The LED also joins in: orange while eating, pink while being petted, dim purple while napping, flashing red while angry, teal while you focus, blue when it's time to drink, and a rainbow while playing, tumbling or levelling up.
 
 ### Stats screen
 
-Tap **Button 2** to see Starbie's JOY, ENERGY and FULL bars with their numbers, plus the room temperature (°C) and humidity (%) from the DHT11. If the DHT11 has not produced a reading yet, the screen shows `--`. The temperature and humidity are display-only; they do not affect the pet or the LED.
+Tap **Button 2** to see the JOY, ENERGY and FULL bars, plus the room temperature (°C) and humidity (%) from the DHT11. It shows `--` until the DHT11 has a reading. Temperature and humidity are display only; they don't affect the pet.
+
+## Phone Remote and Online Play
+
+[starbie.senvor.dev](https://starbie.senvor.dev) is a remote for Starbie. It lives in the `docs` folder and needs no server or account.
+
+- **Connect:** on an Android phone, use Chrome and Bluetooth. On a computer, use Chrome or Edge and USB (close the Arduino Serial Monitor first).
+- **Its real screen, live:** once connected, the page shows what's really on Starbie's screen, and works like a touchscreen. Tap Starbie to pet it, hold for the menu, swipe to throw it, kick the ball, clean the poop, or drag your finger for Star Catch. You can also press its buttons and change its settings from the page.
+- **Clock and weather:** enter your Wi-Fi name, password and city. The password is saved on the board only and is never in this repo. Over Bluetooth, Starbie only takes it from a device paired with the 6-digit code on its screen, so it's always encrypted. The home screen then shows the time and weather, and when it rains or snows outside, it does on the screen too.
+- **Let anyone play:** with Wi-Fi set up, tick "Let anyone online play with my Starbie" and share the link. Visitors get a simpler page where they can feed, play, pet, nap, shake and write up to 20 letters on its screen, one thing every few seconds. A simple filter stops the worst words, links and phone numbers, but it can't catch everything. They see how many people are there, each other's reactions and Starbie's diary: the last 100 things visitors did. They can't change settings or see your Wi-Fi. They see an animated Starbie unless you tick "Let them see its real screen", which makes your clock, weather and messages public too.
+- **Top visitors:** visitors can play Star Catch too, and the best 5 scores show on Starbie's own screen. The game runs in their browser, so someone who knows how could send a fake score. You can clear the list on the remote page.
+- **Updates over Wi-Fi:** when there's a new version, the page shows **Update now**. Starbie downloads it from starbie.senvor.dev over a secure connection, checks it and restarts, keeping everything it learned. If the new version crashes right after it starts, the old one comes back.
+
+Online play goes through a free public message server (HiveMQ), so treat what Starbie sends there as public: its stats, its mood and whether it's on. It's off until you turn it on. Playing over Bluetooth needs no code, so anyone nearby could feed your pet, but changing Wi-Fi, online play or pressing its buttons does need the code. Turn BLUETOOTH off if you don't want that. Weather comes from [Open-Meteo](https://open-meteo.com/).
 
 ## Help
 
 - **Display blank?** Check the modules are soldered, not just sitting on pin headers.
-- **Black screen after installing, and the PC keeps connecting and disconnecting?** Unplug it, hold the **B** button on the XIAO while plugging it back in, and install again.
-- **Upload fails because the port is busy?** Close the Arduino Serial Monitor and any other Starbie tabs.
-- **Code too big to upload?** Set **Tools > Partition Scheme** to **No OTA (2MB APP/2MB SPIFFS)** and use version 4 or newer of the ESP32 boards package.
-- **Ball moves the wrong way in the menu?** Change `SWAP_MPU_AXES`, `MENU_X_DIRECTION` or `MENU_Y_DIRECTION` at the top of `Starbie.ino`.
-- **Picture upside down?** Change `SCREEN_ROTATION`.
+- **Black screen after installing, and the PC keeps connecting and disconnecting?** Unplug it, hold **B** on the XIAO while plugging it back in, and install again.
+- **Port busy?** Close the Arduino Serial Monitor and any other Starbie tabs.
+- **Code too big to upload?** Set **Partition Scheme** to **No OTA (2MB APP/2MB SPIFFS)** and use version 4 or newer of the ESP32 boards package.
+- **Ball moves the wrong way, or picture upside down?** See the settings named in [Tilt menu](#tilt-menu).
 - **No Wi-Fi or Bluetooth?** Make sure the antenna is clipped on.
 - **Temperature shows `--`?** The DHT11 hasn't produced a reading yet.
 
 ## Tech Stack
 
 - **KiCad** - schematic and PCB design
-- **Robu** - PCB fabrication quote and preview
-- **Arduino (C++)** - the firmware
-- **Seeed XIAO ESP32-C3** - the brain
+- **Robu** - PCB fabrication
+- **Arduino (C++)** - the firmware, on a **Seeed XIAO ESP32-C3**
 - **Adafruit GFX / SSD1306 + DHT sensor library** - display and sensor drivers
-- **Preferences (ESP32)** - saving the pet's stats to flash
+- **Preferences (ESP32)** - saving the pet to flash
 - **Web Bluetooth and Web Serial** - the remote page talking to Starbie
 - **HiveMQ** - the free public message server for online play
 - **Open-Meteo** - weather data
@@ -412,10 +354,7 @@ Tap **Button 2** to see Starbie's JOY, ENERGY and FULL bars with their numbers, 
 Starbie/
 ├── Starbie.ino          # the whole firmware, one file
 ├── partitions.csv       # flash layout, two app slots for updates over Wi-Fi
-├── pcb/                 # KiCad project, schematic and PCB
-│   ├── Starbie.kicad_pro
-│   ├── Starbie.kicad_sch
-│   └── Starbie.kicad_pcb
+├── pcb/                 # KiCad project (open Starbie.kicad_pro), schematic and PCB
 ├── output files/
 │   └── Starbie.zip      # gerbers and drill files
 ├── BOM.csv              # bill of materials
@@ -427,10 +366,6 @@ Starbie/
 ├── journal.md           # build journal
 └── LICENSE
 ```
-
-## Build Journal
-
-Every design and build session, with timelapses and photos, is in [journal.md](journal.md).
 
 ## What I Learned
 
