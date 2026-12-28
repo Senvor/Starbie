@@ -54,6 +54,8 @@ In the end I submitted it to [Forge](https://forge.hackclub.com) instead, becaus
 - **Star Catch**: a tilt game where you catch falling stars, with your best score saved.
 - **Levels and hats**: XP from playing, a baby and grown-up look, and six hats to unlock.
 - **Teach it your moves**: a tiny neural network on the ESP32-C3 learns a move you make up and links it to an action.
+- **Overfeed it and it explodes**: 4 foods, a ghost, sickness, poop, runaways, and random visits from a UFO.
+- **16 badges** to find.
 - **Mood LED**: the RGB LED shows if Starbie is hungry, tired, bored or happy.
 - **Nights and special days**: moon and stars at night, fireworks on special days and your birthday.
 - **Alarm and timer** set from the remote page.
@@ -223,9 +225,10 @@ Starbie has two buttons. Each one does something different when you tap it and w
 | Where you are | Tap Button 1 (SW1) | Hold Button 1 | Tap Button 2 (SW2) | Hold Button 2 |
 |---|---|---|---|---|
 | Pet | Open the menu | Play Star Catch | Stats | Settings |
-| Menu | Confirm the choice | Teach a move for the choice | Stats | Settings |
+| Menu | Confirm the choice | Teach a move for the choice | Back to the pet | Settings |
 | Stats and top visitors | Open the menu | - | Next page | Settings |
 | Level | Try on the next hat | - | Next page | Settings |
+| Badges | Look at the next badge | - | Back to the pet | Settings |
 | Alarm or timer ringing | Stop it | - | Stop it | - |
 | Star Catch | Play again (after game over) | - | Back to the pet | - |
 | Settings | Change the value | - | Next setting | Back to the pet |
@@ -271,7 +274,7 @@ Each action can have one move, of up to 2 seconds. The motion sensor's accelerat
 | SLEEP | OFF, 1 MIN, 5 MIN | Turns the screen off when nothing happens |
 | NEEDS | OFF, ON | When ON, every stat drops by 1 every 5 minutes, so Starbie needs looking after |
 | LIGHT | OFF, ON | The mood LED |
-| PHONE | OFF, ON | Bluetooth, for the phone remote |
+| BLUETOOTH | OFF, ON | Lets a phone or computer connect without a cable |
 | ONLINE | OFF, ON | Lets anyone with your link play with Starbie over the internet |
 
 ### Phone remote, clock and weather
@@ -288,7 +291,7 @@ Each action can have one move, of up to 2 seconds. The motion sensor's accelerat
 - **Top visitors:** visitors can play Star Catch on their page. The best 5 scores are saved on Starbie and shown on its own screen, after the level page. The game runs in the visitor's browser, so somebody who knows how could send a fake score. You can clear the list on the remote page.
 - **Updates over Wi-Fi:** when there's a new version, the remote page shows an **Update now** button. Starbie downloads it from starbie.senvor.dev over a secure connection, checks it, and restarts. Everything it learned stays. If a new version crashes right after it starts, the old one comes back.
 
-Online play goes through a free public message server (HiveMQ), so treat everything Starbie sends there as public: its stats, its mood and whether it's switched on. It's off until you turn it on. Playing over Bluetooth needs no code, so anyone nearby could feed your pet. Changing Wi-Fi or online play and pressing its buttons does need the code. Turn PHONE off if you don't want that. Weather data comes from [Open-Meteo](https://open-meteo.com/). The XIAO needs its small clip-on antenna for all of this.
+Online play goes through a free public message server (HiveMQ), so treat everything Starbie sends there as public: its stats, its mood and whether it's switched on. It's off until you turn it on. Playing over Bluetooth needs no code, so anyone nearby could feed your pet. Changing Wi-Fi or online play and pressing its buttons does need the code. Turn BLUETOOTH off if you don't want that. Weather data comes from [Open-Meteo](https://open-meteo.com/). The XIAO needs its small clip-on antenna for all of this.
 
 ### Tilt menu
 
@@ -296,7 +299,9 @@ Online play goes through a free public message server (HiveMQ), so treat everyth
 2. Tilt Starbie. The MPU6050 accelerometer moves a ball around the screen. The screen is split into four sectors by two diagonal lines: **NAP** (top), **PLAY** (right), **FEED** (bottom) and **PET** (left).
 3. The sector in the direction you tilt is highlighted. A small dead zone in the middle means nothing is highlighted until you tilt past it.
 4. Press **Button 1** again to confirm. If nothing is highlighted, nothing happens and the menu stays open.
-5. Tapping **Button 2** while the menu is open leaves the menu without choosing anything and shows the stats screen instead.
+5. Tapping **Button 2** while the menu is open leaves the menu without choosing anything.
+
+**FEED** opens a second menu with **COOKIE** (top), **CAKE** (right), **APPLE** (bottom) and **CHILLI** (left). However you hold Starbie at that moment becomes the new centre. While Starbie is sick, **MEDS** takes the cake's place. While there is poop on the floor, PET turns into **CLEAN**.
 
 Which physical tilt direction moves the ball to which sector depends on how the MPU6050 is mounted. If the ball moves the wrong way, change `SWAP_MPU_AXES`, `MENU_X_DIRECTION` or `MENU_Y_DIRECTION` at the top of `Starbie.ino`. If the picture is upside down, change `SCREEN_ROTATION`.
 
@@ -306,7 +311,10 @@ Each action changes the pet's three stats (each stays between 0 and 100):
 |---|---|---|---|---|
 | NAP | +1 | +18 | −4 | A yawn, then 48 seconds asleep under a blanket, with floating Zs and a moon |
 | PLAY | +12 | −9 | −5 | Starbie chases a bouncing ball, jumps over it and bounces it on its head |
-| FEED | +3 | +2 | +18 | A cookie drops in and Starbie eats it bite by bite, then hops happily |
+| COOKIE | +3 | +2 | +18 | Starbie eats it bite by bite, then hops happily |
+| CAKE | +12 | +2 | +30 | The same, but with a candle |
+| APPLE | +2 | +6 | +10 | The healthy one. It makes Starbie forget all the junk food |
+| CHILLI | +8 | +15 | +8 | Starbie breathes fire |
 | PET | +7 | 0 | 0 | A hand strokes Starbie's head while hearts float up |
 
 **Tilt:** the home screen has real physics. Tilt Starbie far enough and it slides off its feet and rolls to whichever side is down, then stands up again when you hold it level. A toy ball lies around too: it rolls with the tilt, bounces off the walls and off Starbie, and gets kicked when Starbie walks into it.
@@ -314,6 +322,20 @@ Each action changes the pet's three stats (each stays between 0 and 100):
 **Shake:** on the pet screen, shaking Starbie gives +5 joy, −2 energy and −1 fullness, wakes a sleeping pet, and has a 0.65 second cooldown. Starbie also goes flying: it falls towards whichever side is really down, bounces off the walls, spins when it rubs along them, counts its bonks, and ends up dizzy. Ten bonks in one go make it angry: it stomps around with steam coming out for 15 seconds, or until you pick any menu action to calm it down. The `PHYSICS_` settings at the top of `Starbie.ino` change how wild it is. Shaking does nothing while the menu or stats screen is open.
 
 Stats are saved to flash after every action and every shake, so Starbie remembers them after a reset. Stats only drain over time if you turn NEEDS on in the settings.
+
+### What can go wrong
+
+- **It explodes.** Feed it when it's already 100% full and it swells up. The third meal is one too many: it blows up, loses a whole level, and floats around as a ghost for a minute. Online visitors can't make this happen.
+- **It gets sick** from 5 cookies or cakes without an apple in between. It loses joy and energy and won't play until you give it MEDS.
+- **It poops** a while after a meal, and gets sadder until you clean up.
+- **It pukes** if you shake it within 30 seconds of a meal.
+- **It runs away** after 14 hours without any attention (nights don't count) and leaves a note. Shake or pet it 3 times to say sorry.
+
+Every few minutes something nice can happen too: a UFO borrows it, a butterfly comes by, or a gift lands. All the numbers are at the top of `Starbie.ino`.
+
+### Badges
+
+There are 16 badges to find. They're on the last page behind Button 2, and on the remote page.
 
 ### Status LED
 
@@ -324,6 +346,7 @@ The RGB LED shows Starbie's mood. The firmware checks the stats in this order an
 | Yellow | Fullness is 25 or below | Hungry |
 | Blue | Energy is 25 or below | Tired |
 | Red | Joy is 25 or below | Needs play |
+| Sickly green | It's sick | Needs medicine |
 | Green | None of the above (all three stats are above 25) | Happy |
 
 If more than one stat is low, the first row that matches wins (yellow, then blue, then red). The mood colours breathe slowly and fade into each other. The LED also joins in with what is happening: orange while eating, pink while being petted, dim purple while napping, flashing red while angry, and a rainbow while playing, tumbling or levelling up.

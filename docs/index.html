@@ -67,7 +67,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;background:#000;border
 .bar span{display:block;height:100%;width:50%;background:var(--silk);transition:width .4s}
 .stat output{text-align:right;font-variant-numeric:tabular-nums}
 .level{color:var(--dim);margin:2px 0 22px}
-.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(8px,1.6vw,16px)}
+.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:clamp(8px,1.6vw,16px)}
 .key{border:0;cursor:pointer;background:var(--housing);border-radius:10px;padding:clamp(6px,1.1vw,10px);color:#2c2000;touch-action:manipulation}
 .key span{display:grid;place-items:center;height:clamp(58px,9vw,84px);background:var(--key);border-radius:7px;font-size:clamp(1.2rem,2.4vw,1.45rem);font-weight:700;box-shadow:0 6px 0 var(--key-side);transform:translateY(-3px);transition:transform .07s,box-shadow .07s}
 .key:active span,.key.down span{transform:translateY(3px);box-shadow:0 0 0 var(--key-side)}
@@ -88,8 +88,10 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 .about img{width:100%;height:auto;display:block}
 .offer{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border:2px solid var(--key);border-radius:10px;padding:12px 18px;margin-bottom:26px}.offer[hidden]{display:none}.offer p{margin:0}
 .hats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.hats button{background:var(--raised);color:var(--silk);border:2px solid var(--line);border-radius:10px;padding:10px 6px 8px;cursor:pointer;line-height:1.3}.hats button:hover:enabled{border-color:var(--silk)}.hats button[aria-pressed=true]{border-color:var(--key);background:#000}.hats canvas{width:64px;max-width:100%;height:auto;aspect-ratio:4/5;margin:0 auto 6px;background:none}.hats small{display:block;color:var(--dim);font-size:.9rem}.hats button:disabled{opacity:1}.hats button:disabled canvas{opacity:.35}
+.badges{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 22px}.badges li{padding:8px 0;border-bottom:2px solid var(--line);color:var(--dim);line-height:1.35}.badges b{display:block;color:var(--dim);font-weight:700}.badges .got b{color:var(--key)}.badges .got{color:var(--silk)}
+.foods{margin-top:18px}.foods p{max-width:none;flex:0 0 100%}.foods[hidden]{display:none}
 .pair{display:flex;gap:10px;align-items:end}.pair>*{flex:1;min-width:0}.pair .plain{flex:none}.time{margin-bottom:26px}.time p{color:var(--dim);margin:10px 0 0}#birthday{margin:0}
-@media(max-width:760px){.before dl{grid-template-columns:1fr}.toy,.wifi,.about{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:repeat(6,1fr)}.key{grid-column:span 2}.key:nth-child(n+4){grid-column:span 3}#status{font-size:.95rem}}
+@media(max-width:760px){.before dl{grid-template-columns:1fr}.toy,.wifi,.about{grid-template-columns:minmax(0,1fr)}.keys{grid-template-columns:repeat(6,1fr)}.key{grid-column:span 2}#status{font-size:.95rem}}
 .visitor{display:none}
 .visit{--board:#ffc928;--raised:#ffe08a;--line:#8a6900;--silk:#221b05;--dim:#4d3d08;--key-side:#b98500;color-scheme:light}
 .visit .owner{display:none!important}.visit .visitor{display:block}
@@ -113,7 +115,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 .visit main{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:0 36px;grid-template-rows:repeat(5,auto) 1fr}
 .visit header,.visit footer{grid-column:1/3}.visit .toy{grid-column:1;grid-row:2/5;margin:0}
 .visit .keys,.visit #lines,.visit #say,.visit .react{grid-column:2}
-.visit .keys{grid-template-columns:1fr 1fr;gap:10px}.visit .key:last-child{grid-column:1/3}.visit .key span{height:62px}
+.visit .keys{grid-template-columns:1fr 1fr;gap:10px}.visit .key{grid-column:auto}.visit .key span{height:62px}
 .visit .keys{grid-row:2}.visit #lines{grid-row:3}.visit #say{grid-row:4}.visit .react{grid-row:5}
 .visit .below{grid-column:1;grid-row:5/7;margin-top:22px;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:start}.visit .about{grid-column:1/3}
 }
@@ -169,7 +171,9 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   <button class="key" data-do="pet"><span>Pet</span></button>
   <button class="key" data-do="nap"><span>Nap</span></button>
   <button class="key" data-do="shake"><span>Shake</span></button>
+  <button class="key" data-do="clean"><span>Clean</span></button>
 </div>
+<div class="row foods owner needs" id="foods" hidden><p>Feed it something else</p><button class="plain" type="button" data-food="apple">Apple</button><button class="plain" type="button" data-food="cake">Cake</button><button class="plain" type="button" data-food="chilli">Chilli</button><button class="plain" type="button" data-food="meds">Medicine</button></div>
 
 <div class="visitor extras">
   <div class="row" id="lines"><p>Say something on its screen</p><button class="plain" type="button" data-line="hi">Hi!</button><button class="plain more" type="button" data-line="gm" hidden>Good morning</button><button class="plain more" type="button" data-line="gn" hidden>Good night</button><button class="plain more" type="button" data-line="cute" hidden>You're so cute</button></div>
@@ -187,7 +191,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <div><dt>Teach it your moves</dt><dd>Show it a twist or a circle 5 times, and that move feeds it from then on.</dd></div>
     <div><dt>Time and weather</dt><dd>Give it your Wi-Fi. When it rains outside, it rains on its screen too.</dd></div>
     <div><dt>Let anyone play</dt><dd>Share a link, and friends anywhere can feed and pet your real Starbie.</dd></div>
-    <div><dt>Hats</dt><dd>It starts as a baby and grows up. Every few levels, it gets something new to wear.</dd></div>
+    <div><dt>Hats and badges</dt><dd>It grows up and gets new hats. There are 16 badges to find, and one of them is explosive.</dd></div>
     <div><dt>Alarm and timer</dt><dd>It jumps and flashes until you press a button or shake it.</dd></div>
     <div><dt>Buttons and settings</dt><dd>Press its two buttons from here, and change its brightness and sleep time.</dd></div>
   </dl>
@@ -210,6 +214,13 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   <p>Starbie is a baby until level 5 and a grown-up from level 10. New hats come with its level, and it's now at <span id="hatLevel">level 1</span>.</p>
   <p>Without this page: open the level screen on Starbie and tap Button 1.</p></div>
   <div class="hats" id="hats"></div>
+</section>
+
+<section class="wifi owner needs">
+  <div><h2>Badges</h2>
+  <p id="badgeCount"></p>
+  <p>On Starbie, they're the last page behind Button 2.</p></div>
+  <ul class="badges" id="badges"></ul>
 </section>
 
 <section class="wifi owner needs">
@@ -275,7 +286,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 'use strict';
 const $ = id => document.getElementById(id);
 const SERVICE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00001';
-const MOODS = ['happy', 'hungry', 'sleepy', 'bored', 'angry', 'asleep', 'busy', 'flying', 'dizzy', 'ringing'];
+const MOODS = ['happy', 'hungry', 'sleepy', 'bored', 'angry', 'asleep', 'busy', 'flying', 'dizzy', 'ringing', 'sick', 'exploding', 'ghost', 'gone'];
 const COMMAND = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00002';
 const ONLINE_SERVER = query.get('server') === 'test' && location.hostname === 'localhost' ? 'ws://localhost:8885' : 'wss://broker.hivemq.com:8884/mqtt';
 const STATE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003';
@@ -303,11 +314,12 @@ const FONT = '000000000000005f00000007000700147f147f14242a7f2a122313086462364956
 const letters = (text, x, y) => { for (let i = 0; i < text.length; i++) for (let c = 0; c < 5; c++) { const bits = parseInt(FONT.substr(((text.charCodeAt(i) - 32) * 5 + c) * 2, 2), 16); for (let r = 0; r < 8; r++) if (bits >> r & 1) px(x + i * 6 + c, y + r); } };
 const heart = (x, y) => { px(x - 2, y, 2, 2); px(x + 1, y, 2, 2); px(x - 3, y + 2, 7, 2); px(x - 2, y + 4, 5); px(x - 1, y + 5, 3); px(x, y + 6); };
 
-let pet = {stage: 1, hat: 0, joy: 70, energy: 75, full: 65, level: 1, xp: 0, xpMax: 25, best: 0, mood: 'happy', light: 1, net: 0, sky: 0, temp: 0, city: ''};
+let pet = {life: 0, stage: 1, hat: 0, joy: 70, energy: 75, full: 65, level: 1, xp: 0, xpMax: 25, best: 0, mood: 'happy', light: 1, net: 0, sky: 0, temp: 0, city: ''};
 const real = {image: ctx.createImageData(128, 64), at: 0, off: false};  // What the board's own screen shows.
+const practice = {ghost: 0, stuffed: 0, poopAt: 0};
 let link = null, act = '', actAt = 0, x = 48, dir = 1, last = 0, bubble = '', bubbleEnd = 0;
 let fly = {x: 64, y: 40, vx: 0, vy: 0, a: 0, s: 0};
-const LENGTH = {feed: 4100, play: 4700, pet: 3200, nap: 9000, shake: 2600, dizzy: 1600};
+const LENGTH = {feed: 4100, play: 4700, pet: 3200, nap: 9000, shake: 2600, dizzy: 1600, clean: 1800, blast: 5000};
 
 function face(bx, by, kind, t) {
   const baby = pet.stage === 0, apart = baby ? 4 : 5, cx = bx + 15 + dir * (baby ? 1 : 2), cy = by + (baby ? 21 : 18), blink = t % 3400 < 140;
@@ -315,11 +327,13 @@ function face(bx, by, kind, t) {
     if (kind === 'happy') { px(e, cy - 1); px(e - 1, cy); px(e + 1, cy); px(e - 2, cy + 1); px(e + 2, cy + 1); }
     else if (kind === 'sleep') { px(e - 2, cy); px(e - 1, cy + 1, 3); px(e + 2, cy); }
     else if (kind === 'dizzy') { for (let i = -2; i < 3; i++) { px(e + i, cy + i); px(e + i, cy - i); } }
+    else if (kind === 'sick') { px(e - 2, cy - 1, 5); px(e - 1, cy, 2, 2); }
     else if (blink) px(e - 1, cy + 1, 3);
     else { px(e - 1, cy - 2, 3, 5); px(e + 1, cy - 1, 1, 1, '#000'); }
   }
   if (kind === 'angry') { for (let i = 0; i < 6; i++) { px(cx - 8 + i, cy - 6 + i / 2, 1, 2); px(cx + 8 - i, cy - 6 + i / 2, 1, 2); } }
-  if (kind === 'open') disc(cx + dir, cy + 5, 2);
+  if (kind === 'sick') { for (let i = 0; i < 7; i++) { px(cx + 2 + i, cy + 5 - i / 2); px(cx - 3 + i, cy + 4 + [2, 1, 0, 1, 2, 1, 0][i]); } px(cx + 9, cy - 1, 3, 3); }
+  else if (kind === 'open') disc(cx + dir, cy + 5, 2);
   else if (kind === 'chew') px(cx - 2, cy + 4, 5);
   else if (kind === 'sleep') px(cx, cy + 4, 2);
   else if (kind === 'sad' || kind === 'angry') { px(cx - 1, cy + 5); px(cx, cy + 4); px(cx + 1, cy + 5); }
@@ -380,13 +394,41 @@ function drawGame(t) {
   const b = Math.round(game.basket); px(b - 12, 56, 2, 7); px(b + 11, 56, 2, 7); px(b - 12, 61, 25, 2);
   if (game.over && t - game.over > 3000) game.on = false;
 }
+function drawPoops(count, t) {
+  for (let i = 0; i < count; i++) { const at = [8, 108, 58][i], w = Math.floor(t / 250 + i) % 2;
+    px(at - 1, 53, 14, 11, '#000'); px(at, 60, 12, 4); px(at + 2, 57, 8, 3); px(at + 4, 54, 3, 3); px(at + 4, 61, 1, 1, '#000'); px(at + 8, 61, 1, 1, '#000');
+    px(at + 1 + w, 50); px(at + 2 - w, 48); px(at + 10 - w, 50); px(at + 9 + w, 48); }
+}
+function drawBlast(age, t) {
+  if (age < 1700) { const size = 1.25 + age * .75 / 1700, shake = (Math.floor(t / 35) % 2 ? 1 : -1) * age / 500; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(clamp(x + 16 + shake, size * 16, 128 - size * 16)), 64); ctx.scale(size, Math.min(size, 1.8)); body(-16, -32, Math.floor(t / 120) % 2 ? 'dizzy' : 'open', t); ctx.restore(); return; }
+  const time = age - 1700;
+  if (time < 1700) {
+    for (let i = 0; i < 26; i++) { const a = i * 2.4, speed = .05 + i * 7 % 11 * .011, size = 1 + i % 3; px(x + 16 + Math.cos(a) * speed * time, 40 + Math.sin(a) * speed * time - .03 * time + time * time / 26000, size, size); }
+    ctx.save(); ctx.scale(3, 3); letters('BOOM!', 6, 6); ctx.restore(); return;
+  }
+  for (let i = 0; i < 4; i++) { const rise = Math.floor(t / 40 + i * 11) % 44; disc(x + 7 + i * 6, 58 - rise, 1 + Math.floor(rise / 12)); } px(x + 4, 61, 25, 3);
+}
+function drawGhost(t) {
+  const gx = Math.round(x + 16), gy = Math.round(36 + Math.sin(t / 420) * 4); disc(gx, gy - 4, 11); px(gx - 11, gy - 4, 23, 18);
+  for (let i = 0; i < 3; i++) disc(gx - 8 + i * 8 + Math.floor(t / 300) % 2, gy + 14, 3, '#000'); px(gx - 11, gy + 14, 24, 4, '#000'); px(gx - 5 + dir * 2, gy - 7, 3, 5, '#000'); px(gx + 3 + dir * 2, gy - 7, 3, 5, '#000'); disc(gx + dir * 2, gy + 2, 1, '#000');
+}
+function drawNote() { px(24, 18, 80, 34); px(25, 19, 78, 32, '#000'); letters('i ran away.', 30, 24); letters('u forgot me', 30, 36); }
+function drawBroom(age, t) {
+  body(x, 32 - hop(age % 450 / 450, 6), 'happy', t); const at = Math.round(age * 150 / 1800) - 12; drawPoops(draw.poops || 0, t); px(0, 46, Math.max(0, Math.min(at, x - 1)), 18, '#000'); if (at > x + 32) px(x + 33, 46, at - x - 33, 18, '#000');
+  px(at - 2, 26, 14, 38, '#000'); for (let i = 0; i < 28; i++) px(at + 9 - i / 7, 24 + i, 2); for (let i = 0; i < 12; i++) px(at + 5 - i / 2, 52 + i, 1 + i);
+}
 function draw(t) {
   const dt = Math.min(50, t - last) / 1000; last = t;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 128, 64);
   if (game.on) { drawGame(t); return requestAnimationFrame(draw); }
   let age = t - actAt;
   if (act && age > LENGTH[act]) { if (act === 'feed') x = clamp(x + dir * 9, 0, 96); if (act === 'shake') { x = clamp(fly.x - 16, 0, 96); start('dizzy'); } else act = ''; age = t - actAt; }
-  if (act === 'feed') {
+  const life = pet.life || 0, gone = link ? life >> 3 & 1 : 0, ghost = link ? life >> 4 & 1 : performance.now() < practice.ghost;
+  if (act === 'blast') drawBlast(age, t);
+  else if (gone) drawNote();
+  else if (ghost) { x += dir * dt * 8; if (x < 0 || x > 96) { dir = -dir; x = clamp(x, 0, 96); } drawGhost(t); }
+  else if (act === 'clean') drawBroom(age, t);
+  else if (act === 'feed') {
     const cookie = x + 16 + dir * 24, bite = Math.floor((age - 700) / 600), into = (age - 700) % 600;
     const eaten = age < 700 ? 0 : clamp(bite + (into > 200 ? 1 : 0), 0, 4);
     if (eaten < 4) {
@@ -427,9 +469,10 @@ function draw(t) {
     const angry = link && pet.mood === 'angry', dizzy = act === 'dizzy', pause = !angry && t % 9000 > 7000;
     if (!pause && !dizzy) { x += dir * dt * (angry ? 40 : 14); if (x < 0 || x > 96) { dir = -dir; x = clamp(x, 0, 96); } }
     const low = Math.min(pet.joy, pet.energy, pet.full) <= 25;
-    body(dizzy ? x + Math.sin(t / 130) * 2 : x, 32, dizzy ? 'dizzy' : angry ? 'angry' : low ? 'sad' : 'normal', t, !pause && !dizzy);
+    body(dizzy ? x + Math.sin(t / 130) * 2 : x, 32, dizzy ? 'dizzy' : angry ? 'angry' : life >> 2 & 1 ? 'sick' : low ? 'sad' : 'normal', t, !pause && !dizzy);
   }
   if (act !== 'play') draw.from = 0;
+  if (!gone && !['blast', 'clean', 'play', 'shake'].includes(act)) drawPoops(life & 3, t);
   if (link && Date.now() - real.at < (link.kind === 'online' ? 9000 : 2500)) { ctx.putImageData(real.image, 0, 0); return requestAnimationFrame(draw); }
   if (t < bubbleEnd && bubble) {
     const w = bubble.length * 6 + 7, bx = Math.round(clamp(x + 16 - w / 2, 0, 128 - w));
@@ -442,12 +485,14 @@ requestAnimationFrame(draw);
 // ---------- Stats and light ----------
 const NET = ['Not set up yet.', 'Starbie is connecting. This takes up to a minute.', '', "Starbie couldn't join that Wi-Fi. Check the name and password, and that it's a 2.4 GHz network.", "The time works, but that city wasn't found. Try a bigger one nearby.", "Starbie joined the Wi-Fi but couldn't reach the internet. It tries again every 2 minutes."];
 const SKY = ['', 'sunny', 'cloudy', 'rainy', 'snowy'];
+const BADGES = [['First snack', 'Feed it'], ['Big eater', 'Feed it 50 times'], ['Best friend', 'Pet it 100 times'], ['Kaboom', 'Overfeed it'], ['Star hunter', 'Catch 25 stars'], ['Teacher', 'Teach it a move'], ['Bonk master', 'Bonk it 15 times in a row'], ['Abducted', 'Meet the UFO'], ['Clean freak', 'Clean up 10 poops'], ['Nurse', 'Cure it'], ['Grown up', 'Reach level 10'], ['Night owl', 'Play after midnight'], ['Spicy', 'Give it a chilli'], ['Oops', 'Shake it right after food'], ['Forgiven', 'Win it back after it ran away'], ['Famous', 'Get 100 online visits']];  // Same order as in Starbie.ino.
+const badgeItems = BADGES.map(([name, how]) => { const item = document.createElement('li'); item.append(Object.assign(document.createElement('b'), {textContent: name}), how); $('badges').append(item); return item; });
 function show() {
   for (const k of ['joy', 'energy', 'full']) { $(k).textContent = pet[k]; $(k + 'Bar').style.width = pet[k] + '%'; }
-  $('level').textContent = `Level ${pet.level}, ${pet.xp} of ${pet.xpMax} XP. Best star catch: ${pet.best}.`;
-  let mood = pet.mood; if (!link) mood = act === 'nap' ? 'asleep' : pet.full <= 25 ? 'hungry' : pet.energy <= 25 ? 'sleepy' : pet.joy <= 25 ? 'bored' : 'happy';
+  $('level').textContent = `Level ${pet.level}, ${pet.xp} of ${pet.xpMax} XP. Best star catch: ${pet.best}.${pet.badges === undefined ? '' : ` Badges: ${BADGES.filter((b, i) => pet.badges >> i & 1).length} of ${BADGES.length}.`}`;
+  let mood = pet.mood; if (!link) mood = act === 'blast' ? 'exploding' : performance.now() < practice.ghost ? 'ghost' : act === 'nap' ? 'asleep' : pet.full <= 25 ? 'hungry' : pet.energy <= 25 ? 'sleepy' : pet.joy <= 25 ? 'bored' : 'happy';
   $('mood').textContent = mood;
-  const colour = {happy: '#38e05a', hungry: '#ffc928', sleepy: '#4a7dff', bored: '#ff4b3e', angry: '#ff2a1c', asleep: '#7a4bd8', busy: '#ff8a3c', flying: '#ff5fc4', dizzy: '#38e05a', ringing: '#ffc928'}[mood] || '#38e05a';
+  const colour = {happy: '#38e05a', hungry: '#ffc928', sleepy: '#4a7dff', bored: '#ff4b3e', angry: '#ff2a1c', asleep: '#7a4bd8', busy: '#ff8a3c', flying: '#ff5fc4', dizzy: '#38e05a', ringing: '#ffc928', sick: '#a8c545', exploding: '#ff2a1c', ghost: '#e8ece9', gone: '#28407f'}[mood] || '#38e05a';
   document.documentElement.style.setProperty('--led', link && !pet.light ? '#3a413b' : colour);
   showOwner();
   if (link && link.setup && link.seen) $('wifiStatus').textContent = pet.net === 2 ? (pet.sky ? `Working. ${pet.city}: ${pet.temp}°C and ${SKY[pet.sky]}.` : 'Working. Add a city to see the weather too.') : NET[pet.net] || '';
@@ -466,7 +511,7 @@ function showMoves() {
     : known.length ? `It knows a move for: ${known.join(', ')}. Teach one again to replace it.` : 'It knows no moves yet. Pick one to start.';
 }
 for (const button of document.querySelectorAll('[data-teach]')) button.onclick = () => { if (!link || link.kind === 'online') return; pet.teaching = 1; showMoves(); send('teach ' + button.dataset.teach); };
-$('forget').onclick = () => { if (link && link.kind !== 'online' && confirm('Forget every move that Starbie learned?')) send('forget'); };
+$('forget').onclick = () => { if (link && link.kind !== 'online' && confirm('Forget every move that Starbie learned?')) setUp('forget'); };
 
 function showOwner() {
   showMoves();
@@ -496,6 +541,8 @@ if (!petId) fetch('install/files.json?t=' + Date.now()).then(answer => answer.js
 const isNewer = (a, b) => { const x = a.split('.'), y = b.split('.'); for (let i = 0; i < 3; i++) if (+x[i] !== +y[i]) return +x[i] > +y[i]; return false; };
 const clock = minutes => String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
 function showNew(own, known) {
+  const knowsLife = pet.badges !== undefined; $('foods').hidden = !(own && knowsLife); for (const key of document.querySelectorAll('[data-do=clean]')) key.disabled = !!link && !knowsLife;
+  badgeItems.forEach((item, i) => item.classList.toggle('got', !!(pet.badges >> i & 1))); $('badgeCount').textContent = !own ? '' : knowsLife ? `You have ${badgeItems.filter(item => item.className).length} of ${BADGES.length}.` : 'Your Starbie needs the newest code for this. Use "Install on a board" at the top.';
   const can = own && pet.ver !== undefined, mayChange = known && can, old = 'Your Starbie needs the newest code for this. Use "Install on a board" at the top.';
   $('hatLevel').textContent = 'level ' + pet.level;
   hatButtons.forEach((button, i) => { const open = pet.level >= HATS[i].level; button.disabled = !can || !open; button.setAttribute('aria-pressed', pet.hat === i); button.note.textContent = open ? (pet.hat === i ? 'Wearing it' : '') : 'Level ' + HATS[i].level; });
@@ -573,7 +620,7 @@ const online = {live: false, seen: 0, socket: null, wait: 3000};
 function cleanState(s) {
   const number = (v, max) => clamp(Math.floor(Number(v)) || 0, 0, max);
   return {joy: number(s.joy, 100), energy: number(s.energy, 100), full: number(s.full, 100), level: number(s.level, 9999), xp: number(s.xp, 9999),
-    words: number(s.words, 9), xpMax: number(s.xpMax, 9999), best: number(s.best, 99999), mood: MOODS.includes(s.mood) ? s.mood : 'happy', light: s.light ? 1 : 0, stage: s.stage === undefined ? 1 : number(s.stage, 2), hat: number(s.hat, HATS.length - 1), arcade: s.stage !== undefined};
+    words: number(s.words, 9), xpMax: number(s.xpMax, 9999), best: number(s.best, 99999), mood: MOODS.includes(s.mood) ? s.mood : 'happy', light: s.light ? 1 : 0, stage: s.stage === undefined ? 1 : number(s.stage, 2), hat: number(s.hat, HATS.length - 1), arcade: s.stage !== undefined, life: number(s.life, 127), badges: s.badges === undefined ? undefined : number(s.badges, 65535)};
 }
 // The few MQTT messages this page needs, written out by hand.
 const field = text => { const b = encode(text); return [b.length >> 8, b.length & 255, ...b]; };
@@ -614,11 +661,11 @@ function heardOnline(state, old) {
   if (old) { if (!link) pet = {...pet, ...cleanState(state)}; return; }
   online.seen = Date.now(); online.live = true;
   if (!link) meetOnline();
-  if (link && link.kind === 'online') { const before = pet.mood, level = pet.level; pet = {...pet, ...cleanState(state)}; link.seen = Date.now(); if (online.met && pet.level > level) { report('level ' + pet.level, false); for (let i = 0; i < 14; i++) setTimeout(() => float(['⭐', '🎉'][i % 2]), i * 90); } online.met = true; if (pet.mood === 'flying' && before !== 'flying' && !act) start('shake'); show(); }
+  if (link && link.kind === 'online') { const before = pet.mood, level = pet.level; pet = {...pet, ...cleanState(state)}; link.seen = Date.now(); if (online.met && pet.level > level) { report('level ' + pet.level, false); for (let i = 0; i < 14; i++) setTimeout(() => float(['⭐', '🎉'][i % 2]), i * 90); } online.met = true; if (pet.mood === 'exploding' && before !== 'exploding') { start('blast'); report('blast', false); } if (pet.mood === 'gone' && before !== 'gone') report('gone', false); if (pet.mood === 'flying' && before !== 'flying' && !act) start('shake'); show(); }
 }
 // ---------- Everybody else who is visiting ----------
 // Visitors only send words from these lists, and anything else is ignored.
-const NEWS = {feed: 'fed Starbie a cookie', play: 'played ball with Starbie', pet: 'petted Starbie', nap: 'put Starbie to bed', shake: 'shook Starbie', hi: 'said hi', gm: 'said good morning', gn: 'said good night', cute: 'called Starbie cute'};
+const NEWS = {feed: 'fed Starbie a cookie', play: 'played ball with Starbie', pet: 'petted Starbie', nap: 'put Starbie to bed', shake: 'shook Starbie', clean: 'cleaned up after Starbie', hi: 'said hi', gm: 'said good morning', gn: 'said good night', cute: 'called Starbie cute'};
 const LINES = {hi: 'hi from the web!', gm: 'good morning!', gn: 'good night!', cute: "you're so cute!"};
 // The same check as isFriendly() in Starbie.ino.
 const RUDE = ['fuck', 'shit', 'bitch', 'cunt', 'nigg', 'faggot', 'slut', 'whore', 'porn', 'hitler', 'nazi', 'killyourself'], LINKS = ['http', 'www', '://', '.com', '.net', '.org', '.gg', '.io', '.xyz'];
@@ -651,12 +698,13 @@ const LOG_SIZE = 100;
 let logReady = false, showAll = false;
 function describe({w, me}) {
   if (/^level \d{1,4}$/.test(w)) return `Starbie reached ${w}!`;
+  if (w === 'blast') return 'Starbie ate too much and exploded!'; if (w === 'gone') return 'Starbie ran away!';
   const score = SCORE.exec(w); if (score) return friendly(score[2]) ? `${score[2]} caught ${score[1]} star${score[1] === '1' ? '' : 's'}` : '';
   const who = me ? 'You ' : 'Someone '; if (Object.hasOwn(NEWS, w)) return who + NEWS[w];
   const words = w.startsWith('say ') ? plain(w.slice(4)) : ''; return words && friendly(words) ? `${who}wrote “${words}”` : '';
 }
 function addNews(entry) {
-  const twin = news.find(n => n.w === entry.w && (Math.abs(n.t - entry.t) < 4 || entry.w.startsWith('level '))); if (twin) { twin.me = twin.me || entry.me; return; }
+  const twin = news.find(n => n.w === entry.w && Math.abs(n.t - entry.t) < (/^(level |blast|gone)/.test(entry.w) ? 900 : 4)); if (twin) { twin.me = twin.me || entry.me; return; }
   news.push(entry); news.sort((a, b) => b.t - a.t); news.length = Math.min(news.length, LOG_SIZE);
 }
 function report(w, me) { addNews({t: Math.floor(Date.now() / 1000), w, me}); showNews(); if (me && logReady) publish('log', JSON.stringify(news.map(({t, w}) => ({t, w}))), true); }
@@ -759,7 +807,9 @@ $('usb').onclick = async () => {
 };
 $('disconnect').onclick = async () => { const old = link; if (!old) return; unlinked('Disconnected'); await old.close().catch(() => {}); };
 
-const EFFECT = {feed: [3, 2, 18], play: [12, -9, -5], pet: [7, 0, 0], nap: [1, 18, -4], shake: [5, -2, -1]};
+const EFFECT = {feed: [3, 2, 18], play: [12, -9, -5], pet: [7, 0, 0], nap: [1, 18, -4], shake: [5, -2, -1], clean: [5, 0, 0]};
+// The page's own words for why Starbie won't do it now.
+const REFUSES = {busy: 'Starbie is busy. Try again in a moment.', flying: 'Starbie is still flying around!', exploding: 'Starbie just exploded!', ghost: "Starbie is a ghost right now. It'll be back within a minute.", ringing: 'Its alarm is ringing!'};
 // For everything that only its owner may do.
 async function setUp(text) { try { await link.setup(text); return true; } catch (e) { $('status').textContent = e.message === 'pairing' ? "Pairing didn't work. Try again, and type the code from Starbie's screen." : "That didn't reach Starbie. Try again."; return false; } }
 async function send(text) { try { await link.send(text); } catch (e) { $('status').textContent = "That didn't reach Starbie. Try again."; } }
@@ -769,13 +819,29 @@ function cooldown() {
   if (Date.now() < readyAt) { $('status').textContent = 'Give it a few seconds…'; return false; }
   readyAt = Date.now() + 4500; for (const part of [document.querySelector('.keys'), $('lines'), $('say')]) { part.classList.add('wait'); setTimeout(() => part.classList.remove('wait'), 4500); } $('status').textContent = "Live: you're playing with the real one!"; return true;
 }
+let refusedAt = 0;
+function refuse() {
+  const line = $('status'), before = line.textContent, now = refusedAt = Date.now(); line.textContent = REFUSES[pet.mood];
+  if (!Object.values(REFUSES).includes(before)) refuse.before = before;
+  setTimeout(() => { if (refusedAt === now && Object.values(REFUSES).includes(line.textContent)) line.textContent = refuse.before; }, 4000);
+}
 function doAction(name) {
   if (act && act !== 'dizzy' && act !== 'nap') return;
-  if (link && link.kind === 'online' && !cooldown()) return;
-  if (link) { if (pet.mood === 'busy' || pet.mood === 'flying') return; send(name); }
+  const online = link && link.kind === 'online';
+  if (link && REFUSES[pet.mood] && (online || pet.mood !== 'ringing')) { refuse(); return; }
+  if (online && !cooldown()) return;
+  if (link) {
+    send(name); if (name === 'clean') { draw.poops = pet.life & 3; if (!draw.poops) return; }
+    if (pet.life >> 3 & 1 || (name === 'play' && pet.life >> 2 & 1) || (name === 'feed' && online && pet.full >= 100)) return;  // It says no.
+  } else if (performance.now() < practice.ghost) return;
+  else if (name === 'feed' && pet.full >= 100 && ++practice.stuffed >= 3) { practice.stuffed = 0; practice.ghost = performance.now() + 25000; pet.full = 30; start('blast'); show(); return; }
+  else if (name === 'clean') { draw.poops = pet.life & 3; if (!draw.poops) { bubble = 'already clean!'; bubbleEnd = performance.now() + 3000; return; } pet.life = 0; pet.joy = clamp(pet.joy + 5, 0, 100); }
   else { const [a, b, c] = EFFECT[name]; pet.joy = clamp(pet.joy + a, 0, 100); pet.energy = clamp(pet.energy + b, 0, 100); pet.full = clamp(pet.full + c, 0, 100); }
+  if (!link && name === 'feed' && !practice.poopAt) practice.poopAt = performance.now() + 20000 + Math.random() * 20000;
   start(name); show();
 }
+setInterval(() => { if (!link && practice.poopAt && performance.now() > practice.poopAt && !act && performance.now() > practice.ghost) { practice.poopAt = 0; pet.life = Math.min(3, (pet.life & 3) + 1); bubble = 'oops... i pooped'; bubbleEnd = performance.now() + 4000; } }, 1000);
+for (const button of document.querySelectorAll('[data-food]')) button.onclick = () => { if (!link) return; if (REFUSES[pet.mood]) { refuse(); return; } send('feed ' + button.dataset.food); };
 for (const key of document.querySelectorAll('.key')) key.onclick = () => doAction(key.dataset.do);
 for (const button of document.querySelectorAll('[data-line]')) button.onclick = () => { if (link && !cooldown()) return; const line = button.dataset.line; if (link) send(line); bubble = LINES[line]; bubbleEnd = performance.now() + 5000; };
 for (const button of document.querySelectorAll('[data-react]')) button.onclick = () => { if (Date.now() - reactedAt < 300) return; reactedAt = Date.now(); if (online.socket && online.socket.readyState === 1) publish('react', button.dataset.react); else float(REACTIONS[button.dataset.react]); };

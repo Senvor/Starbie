@@ -1,7 +1,7 @@
 {
-  "version": "2.5.0",
-  "wifiSize": 1717712,
-  "wifiSha256": "3e2ea802fc21188c9875f6c6888bcc7cf1bc51fb0ff6d2a2634572c15bb81ffc",
+  "version": "2.6.0",
+  "wifiSize": 1732704,
+  "wifiSha256": "4dc054d15077621aed2f384c71b64841207458332b55d1b7712a5bb2879ca6a4",
   "files": [
     {
       "name": "bootloader.bin.gz",
@@ -24,8 +24,8 @@
     {
       "name": "app.bin.gz",
       "offset": 65536,
-      "size": 1065702,
-      "sha256": "3e2ea802fc21188c9875f6c6888bcc7cf1bc51fb0ff6d2a2634572c15bb81ffc"
+      "size": 1075006,
+      "sha256": "4dc054d15077621aed2f384c71b64841207458332b55d1b7712a5bb2879ca6a4"
     }
   ]
 }
