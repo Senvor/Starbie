@@ -88,6 +88,8 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 .about img{width:100%;height:auto;display:block}
 .offer{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border:2px solid var(--key);border-radius:10px;padding:12px 18px;margin-bottom:26px}.offer[hidden]{display:none}.offer p{margin:0}
 .hats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.hats button{background:var(--raised);color:var(--silk);border:2px solid var(--line);border-radius:10px;padding:10px 6px 8px;cursor:pointer;line-height:1.3}.hats button:hover:enabled{border-color:var(--silk)}.hats button[aria-pressed=true]{border-color:var(--key);background:#000}.hats canvas{width:64px;max-width:100%;height:auto;aspect-ratio:4/5;margin:0 auto 6px;background:none}.hats small{display:block;color:var(--dim);font-size:.9rem}.hats button:disabled{opacity:1}.hats button:disabled canvas{opacity:.35}
+.fold{border-top:2px solid var(--line)}.foods+form+.fold,.before+.fold{margin-top:44px}.fold:last-of-type{border-bottom:2px solid var(--line)}
+.fold summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 4px;cursor:pointer;list-style:none}.fold summary::-webkit-details-marker{display:none}.fold summary h2{margin:0;font-size:1.4rem}.fold summary::after{content:"+";font:700 1.7rem/1 inherit;color:var(--key)}.fold[open] summary::after{content:"\2212"}.fold summary:hover h2{color:var(--key)}.fold .wifi{padding:6px 4px 34px}
 .badges{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 22px}.badges li{padding:8px 0;border-bottom:2px solid var(--line);color:var(--dim);line-height:1.35}.badges b{display:block;color:var(--dim);font-weight:700}.badges .got b{color:var(--key)}.badges .got{color:var(--silk)}
 .foods{margin-top:18px}.foods p{max-width:none;flex:0 0 100%}.foods[hidden]{display:none}
 .pair{display:flex;gap:10px;align-items:end}.pair>*{flex:1;min-width:0}.pair .plain{flex:none}.time{margin-bottom:26px}.time p{color:var(--dim);margin:10px 0 0}#birthday{margin:0}
@@ -191,14 +193,14 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <div><dt>Teach it your moves</dt><dd>Show it a twist or a circle 5 times, and that move feeds it from then on.</dd></div>
     <div><dt>Time and weather</dt><dd>Give it your Wi-Fi. When it rains outside, it rains on its screen too.</dd></div>
     <div><dt>Let anyone play</dt><dd>Share a link, and friends anywhere can feed and pet your real Starbie.</dd></div>
-    <div><dt>Hats and badges</dt><dd>It grows up and gets new hats. There are 16 badges to find, and one of them is explosive.</dd></div>
+    <div><dt>Hats and badges</dt><dd>It grows up and gets new hats. There are 8 badges to find, and one of them is explosive.</dd></div>
     <div><dt>Alarm and timer</dt><dd>It jumps and flashes until you press a button or shake it.</dd></div>
     <div><dt>Buttons and settings</dt><dd>Press its two buttons from here, and change its brightness and sleep time.</dd></div>
   </dl>
 </section>
 
-<section class="wifi owner needs">
-  <div><h2>Teach it your moves</h2>
+<details class="fold owner needs"><summary><h2>Teach it your moves</h2></summary><div class="wifi">
+  <div>
   <p>Make up a move, like a twist, a nod or a circle, and show it 5 times. A tiny neural network on Starbie learns it. After that, the move does the action you picked.</p>
   <p>It all happens on the board, and nothing about how you move is sent anywhere. Without this page: open Starbie's menu, tilt to an action and hold Button 1.</p></div>
   <div>
@@ -207,34 +209,34 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <p id="teachStatus" role="status">Connect by USB or Bluetooth to teach it.</p>
     <button class="plain" id="forget" type="button" hidden>Forget all moves</button>
   </div>
-</section>
+</div></details>
 
-<section class="wifi owner needs">
-  <div><h2>Hats</h2>
+<details class="fold owner needs"><summary><h2>Hats</h2></summary><div class="wifi">
+  <div>
   <p>Starbie is a baby until level 5 and a grown-up from level 10. New hats come with its level, and it's now at <span id="hatLevel">level 1</span>.</p>
   <p>Without this page: open the level screen on Starbie and tap Button 1.</p></div>
   <div class="hats" id="hats"></div>
-</section>
+</div></details>
 
-<section class="wifi owner needs">
-  <div><h2>Badges</h2>
+<details class="fold owner needs"><summary><h2>Badges</h2></summary><div class="wifi">
+  <div>
   <p id="badgeCount"></p>
   <p>On Starbie, they're the last page behind Button 2.</p></div>
   <ul class="badges" id="badges"></ul>
-</section>
+</div></details>
 
-<section class="wifi owner needs">
-  <div><h2>Alarm and timer</h2>
+<details class="fold owner needs"><summary><h2>Alarm and timer</h2></summary><div class="wifi">
+  <div>
   <p>Starbie jumps and flashes for up to 3 minutes. Any button or a good shake stops it.</p>
   <p>It has no speaker, so it can't wake you with a sound.</p></div>
   <div>
     <form class="time" id="alarm"><label for="alarmTime">Alarm, every day</label><div class="pair"><input id="alarmTime" type="time" required><button class="plain main" id="alarmSet">Set alarm</button><button class="plain" id="alarmOff" type="button" hidden>Turn off</button></div><p id="alarmStatus" role="status"></p></form>
     <form id="timer"><label for="timerMinutes">Timer, in minutes</label><div class="pair"><input id="timerMinutes" type="number" min="1" max="600" value="10" required><button class="plain main">Start</button><button class="plain" id="timerOff" type="button" hidden>Cancel</button></div><p class="level" id="timerStatus" role="status"></p></form>
   </div>
-</section>
+</div></details>
 
-<section class="wifi owner needs">
-  <div><h2>Settings</h2>
+<details class="fold owner needs"><summary><h2>Settings</h2></summary><div class="wifi">
+  <div>
   <p>The same settings as on Starbie's own settings page.</p>
   <p id="settingsStatus">Connect by Bluetooth or USB to change them.</p><p id="versionStatus"></p></div>
   <fieldset class="settings" id="settings" disabled>
@@ -244,10 +246,10 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <label class="tick"><input type="checkbox" data-set="needs"> Gets hungry, tired and bored over time</label>
     <div id="birthday"><label for="month">Your birthday, for a little party</label><div class="pair"><select id="month" aria-label="Month"></select><select id="day" aria-label="Day"></select></div></div>
   </fieldset>
-</section>
+</div></details>
 
-<section class="wifi owner needs">
-  <div><h2>Time and weather</h2>
+<details class="fold owner needs"><summary><h2>Time and weather</h2></summary><div class="wifi">
+  <div>
   <p>Give Starbie your Wi-Fi and it shows the time and the weather outside. When it rains outside, it rains on its screen too.</p>
   <p>Your password goes straight to Starbie and is saved on the board. This page never stores it or sends it anywhere else. Over Bluetooth, you type the code from its screen once, and then everything is encrypted.</p></div>
   <form id="wifi"><fieldset id="wifiFields" disabled>
@@ -256,10 +258,10 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <div><label for="city">City for the weather</label><input id="city" maxlength="40" placeholder="New Delhi" autocomplete="off"></div>
     <div><button class="plain main">Save on Starbie</button></div>
   </fieldset><p id="wifiStatus" role="status">Connect by Bluetooth or USB to set this up.</p></form>
-</section>
+</div></details>
 
-<section class="wifi owner needs">
-  <div><h2>Let anyone play</h2>
+<details class="fold owner needs"><summary><h2>Let anyone play</h2></summary><div class="wifi">
+  <div>
   <p>Turn this on and anyone with your link can feed, pet and shake your real Starbie from anywhere, and watch how it's doing.</p>
   <p>Visitors can write short messages on its screen too. Rude words, links and phone numbers are blocked, but the filter can't catch everything. They can't change settings, or see your Wi-Fi. They can see when it's switched on. Turn it off here or with ONLINE in Starbie's settings.</p></div>
   <div>
@@ -269,7 +271,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <p id="onlineStatus" role="status">Connect by Bluetooth or USB to change this.</p>
     <button class="plain" style="margin-top:16px" type="button" id="clearTop" hidden>Clear the high scores</button>
   </div>
-</section>
+</div></details>
 
 <section class="about">
   <img src="starbie.webp" width="2200" height="1787" loading="lazy" alt="The real Starbie: a black star-shaped circuit board with a small screen, two yellow switches and a green light">
@@ -286,7 +288,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 'use strict';
 const $ = id => document.getElementById(id);
 const SERVICE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00001';
-const MOODS = ['happy', 'hungry', 'sleepy', 'bored', 'angry', 'asleep', 'busy', 'flying', 'dizzy', 'ringing', 'sick', 'exploding', 'ghost', 'gone'];
+const MOODS = ['happy', 'hungry', 'sleepy', 'bored', 'angry', 'asleep', 'busy', 'flying', 'dizzy', 'ringing', 'sick', 'exploding', 'ghost'];
 const COMMAND = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00002';
 const ONLINE_SERVER = query.get('server') === 'test' && location.hostname === 'localhost' ? 'ws://localhost:8885' : 'wss://broker.hivemq.com:8884/mqtt';
 const STATE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003';
@@ -412,7 +414,6 @@ function drawGhost(t) {
   const gx = Math.round(x + 16), gy = Math.round(36 + Math.sin(t / 420) * 4); disc(gx, gy - 4, 11); px(gx - 11, gy - 4, 23, 18);
   for (let i = 0; i < 3; i++) disc(gx - 8 + i * 8 + Math.floor(t / 300) % 2, gy + 14, 3, '#000'); px(gx - 11, gy + 14, 24, 4, '#000'); px(gx - 5 + dir * 2, gy - 7, 3, 5, '#000'); px(gx + 3 + dir * 2, gy - 7, 3, 5, '#000'); disc(gx + dir * 2, gy + 2, 1, '#000');
 }
-function drawNote() { px(24, 18, 80, 34); px(25, 19, 78, 32, '#000'); letters('i ran away.', 30, 24); letters('u forgot me', 30, 36); }
 function drawBroom(age, t) {
   body(x, 32 - hop(age % 450 / 450, 6), 'happy', t); const at = Math.round(age * 150 / 1800) - 12; drawPoops(draw.poops || 0, t); px(0, 46, Math.max(0, Math.min(at, x - 1)), 18, '#000'); if (at > x + 32) px(x + 33, 46, at - x - 33, 18, '#000');
   px(at - 2, 26, 14, 38, '#000'); for (let i = 0; i < 28; i++) px(at + 9 - i / 7, 24 + i, 2); for (let i = 0; i < 12; i++) px(at + 5 - i / 2, 52 + i, 1 + i);
@@ -423,9 +424,8 @@ function draw(t) {
   if (game.on) { drawGame(t); return requestAnimationFrame(draw); }
   let age = t - actAt;
   if (act && age > LENGTH[act]) { if (act === 'feed') x = clamp(x + dir * 9, 0, 96); if (act === 'shake') { x = clamp(fly.x - 16, 0, 96); start('dizzy'); } else act = ''; age = t - actAt; }
-  const life = pet.life || 0, gone = link ? life >> 3 & 1 : 0, ghost = link ? life >> 4 & 1 : performance.now() < practice.ghost;
+  const life = pet.life || 0, ghost = link ? life >> 4 & 1 : performance.now() < practice.ghost;
   if (act === 'blast') drawBlast(age, t);
-  else if (gone) drawNote();
   else if (ghost) { x += dir * dt * 8; if (x < 0 || x > 96) { dir = -dir; x = clamp(x, 0, 96); } drawGhost(t); }
   else if (act === 'clean') drawBroom(age, t);
   else if (act === 'feed') {
@@ -472,7 +472,7 @@ function draw(t) {
     body(dizzy ? x + Math.sin(t / 130) * 2 : x, 32, dizzy ? 'dizzy' : angry ? 'angry' : life >> 2 & 1 ? 'sick' : low ? 'sad' : 'normal', t, !pause && !dizzy);
   }
   if (act !== 'play') draw.from = 0;
-  if (!gone && !['blast', 'clean', 'play', 'shake'].includes(act)) drawPoops(life & 3, t);
+  if (!['blast', 'clean', 'play', 'shake'].includes(act)) drawPoops(life & 3, t);
   if (link && Date.now() - real.at < (link.kind === 'online' ? 9000 : 2500)) { ctx.putImageData(real.image, 0, 0); return requestAnimationFrame(draw); }
   if (t < bubbleEnd && bubble) {
     const w = bubble.length * 6 + 7, bx = Math.round(clamp(x + 16 - w / 2, 0, 128 - w));
@@ -485,14 +485,14 @@ requestAnimationFrame(draw);
 // ---------- Stats and light ----------
 const NET = ['Not set up yet.', 'Starbie is connecting. This takes up to a minute.', '', "Starbie couldn't join that Wi-Fi. Check the name and password, and that it's a 2.4 GHz network.", "The time works, but that city wasn't found. Try a bigger one nearby.", "Starbie joined the Wi-Fi but couldn't reach the internet. It tries again every 2 minutes."];
 const SKY = ['', 'sunny', 'cloudy', 'rainy', 'snowy'];
-const BADGES = [['First snack', 'Feed it'], ['Big eater', 'Feed it 50 times'], ['Best friend', 'Pet it 100 times'], ['Kaboom', 'Overfeed it'], ['Star hunter', 'Catch 25 stars'], ['Teacher', 'Teach it a move'], ['Bonk master', 'Bonk it 15 times in a row'], ['Abducted', 'Meet the UFO'], ['Clean freak', 'Clean up 10 poops'], ['Nurse', 'Cure it'], ['Grown up', 'Reach level 10'], ['Night owl', 'Play after midnight'], ['Spicy', 'Give it a chilli'], ['Oops', 'Shake it right after food'], ['Forgiven', 'Win it back after it ran away'], ['Famous', 'Get 100 online visits']];  // Same order as in Starbie.ino.
+const BADGES = [['Best friend', 'Pet it 100 times'], ['Kaboom', 'Overfeed it'], ['Star hunter', 'Catch 25 stars'], ['Teacher', 'Teach it a move'], ['Bonk master', 'Bonk it 15 times in a row'], ['Abducted', 'Meet the UFO'], ['Grown up', 'Reach level 10'], ['Spicy', 'Give it a chilli']];  // Same order as in Starbie.ino.
 const badgeItems = BADGES.map(([name, how]) => { const item = document.createElement('li'); item.append(Object.assign(document.createElement('b'), {textContent: name}), how); $('badges').append(item); return item; });
 function show() {
   for (const k of ['joy', 'energy', 'full']) { $(k).textContent = pet[k]; $(k + 'Bar').style.width = pet[k] + '%'; }
   $('level').textContent = `Level ${pet.level}, ${pet.xp} of ${pet.xpMax} XP. Best star catch: ${pet.best}.${pet.badges === undefined ? '' : ` Badges: ${BADGES.filter((b, i) => pet.badges >> i & 1).length} of ${BADGES.length}.`}`;
   let mood = pet.mood; if (!link) mood = act === 'blast' ? 'exploding' : performance.now() < practice.ghost ? 'ghost' : act === 'nap' ? 'asleep' : pet.full <= 25 ? 'hungry' : pet.energy <= 25 ? 'sleepy' : pet.joy <= 25 ? 'bored' : 'happy';
   $('mood').textContent = mood;
-  const colour = {happy: '#38e05a', hungry: '#ffc928', sleepy: '#4a7dff', bored: '#ff4b3e', angry: '#ff2a1c', asleep: '#7a4bd8', busy: '#ff8a3c', flying: '#ff5fc4', dizzy: '#38e05a', ringing: '#ffc928', sick: '#a8c545', exploding: '#ff2a1c', ghost: '#e8ece9', gone: '#28407f'}[mood] || '#38e05a';
+  const colour = {happy: '#38e05a', hungry: '#ffc928', sleepy: '#4a7dff', bored: '#ff4b3e', angry: '#ff2a1c', asleep: '#7a4bd8', busy: '#ff8a3c', flying: '#ff5fc4', dizzy: '#38e05a', ringing: '#ffc928', sick: '#a8c545', exploding: '#ff2a1c', ghost: '#e8ece9'}[mood] || '#38e05a';
   document.documentElement.style.setProperty('--led', link && !pet.light ? '#3a413b' : colour);
   showOwner();
   if (link && link.setup && link.seen) $('wifiStatus').textContent = pet.net === 2 ? (pet.sky ? `Working. ${pet.city}: ${pet.temp}°C and ${SKY[pet.sky]}.` : 'Working. Add a city to see the weather too.') : NET[pet.net] || '';
@@ -661,7 +661,7 @@ function heardOnline(state, old) {
   if (old) { if (!link) pet = {...pet, ...cleanState(state)}; return; }
   online.seen = Date.now(); online.live = true;
   if (!link) meetOnline();
-  if (link && link.kind === 'online') { const before = pet.mood, level = pet.level; pet = {...pet, ...cleanState(state)}; link.seen = Date.now(); if (online.met && pet.level > level) { report('level ' + pet.level, false); for (let i = 0; i < 14; i++) setTimeout(() => float(['⭐', '🎉'][i % 2]), i * 90); } online.met = true; if (pet.mood === 'exploding' && before !== 'exploding') { start('blast'); report('blast', false); } if (pet.mood === 'gone' && before !== 'gone') report('gone', false); if (pet.mood === 'flying' && before !== 'flying' && !act) start('shake'); show(); }
+  if (link && link.kind === 'online') { const before = pet.mood, level = pet.level; pet = {...pet, ...cleanState(state)}; link.seen = Date.now(); if (online.met && pet.level > level) { report('level ' + pet.level, false); for (let i = 0; i < 14; i++) setTimeout(() => float(['⭐', '🎉'][i % 2]), i * 90); } online.met = true; if (pet.mood === 'exploding' && before !== 'exploding') { start('blast'); report('blast', false); } if (pet.mood === 'flying' && before !== 'flying' && !act) start('shake'); show(); }
 }
 // ---------- Everybody else who is visiting ----------
 // Visitors only send words from these lists, and anything else is ignored.
@@ -698,13 +698,13 @@ const LOG_SIZE = 100;
 let logReady = false, showAll = false;
 function describe({w, me}) {
   if (/^level \d{1,4}$/.test(w)) return `Starbie reached ${w}!`;
-  if (w === 'blast') return 'Starbie ate too much and exploded!'; if (w === 'gone') return 'Starbie ran away!';
+  if (w === 'blast') return 'Starbie ate too much and exploded!';
   const score = SCORE.exec(w); if (score) return friendly(score[2]) ? `${score[2]} caught ${score[1]} star${score[1] === '1' ? '' : 's'}` : '';
   const who = me ? 'You ' : 'Someone '; if (Object.hasOwn(NEWS, w)) return who + NEWS[w];
   const words = w.startsWith('say ') ? plain(w.slice(4)) : ''; return words && friendly(words) ? `${who}wrote “${words}”` : '';
 }
 function addNews(entry) {
-  const twin = news.find(n => n.w === entry.w && Math.abs(n.t - entry.t) < (/^(level |blast|gone)/.test(entry.w) ? 900 : 4)); if (twin) { twin.me = twin.me || entry.me; return; }
+  const twin = news.find(n => n.w === entry.w && Math.abs(n.t - entry.t) < (/^(level |blast)/.test(entry.w) ? 900 : 4)); if (twin) { twin.me = twin.me || entry.me; return; }
   news.push(entry); news.sort((a, b) => b.t - a.t); news.length = Math.min(news.length, LOG_SIZE);
 }
 function report(w, me) { addNews({t: Math.floor(Date.now() / 1000), w, me}); showNews(); if (me && logReady) publish('log', JSON.stringify(news.map(({t, w}) => ({t, w}))), true); }
@@ -832,7 +832,7 @@ function doAction(name) {
   if (online && !cooldown()) return;
   if (link) {
     send(name); if (name === 'clean') { draw.poops = pet.life & 3; if (!draw.poops) return; }
-    if (pet.life >> 3 & 1 || (name === 'play' && pet.life >> 2 & 1) || (name === 'feed' && online && pet.full >= 100)) return;  // It says no.
+    if ((name === 'play' && pet.life >> 2 & 1) || (name === 'feed' && online && pet.full >= 100)) return;  // It says no.
   } else if (performance.now() < practice.ghost) return;
   else if (name === 'feed' && pet.full >= 100 && ++practice.stuffed >= 3) { practice.stuffed = 0; practice.ghost = performance.now() + 25000; pet.full = 30; start('blast'); show(); return; }
   else if (name === 'clean') { draw.poops = pet.life & 3; if (!draw.poops) { bubble = 'already clean!'; bubbleEnd = performance.now() + 3000; return; } pet.life = 0; pet.joy = clamp(pet.joy + 5, 0, 100); }

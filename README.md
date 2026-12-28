@@ -54,8 +54,8 @@ In the end I submitted it to [Forge](https://forge.hackclub.com) instead, becaus
 - **Star Catch**: a tilt game where you catch falling stars, with your best score saved.
 - **Levels and hats**: XP from playing, a baby and grown-up look, and six hats to unlock.
 - **Teach it your moves**: a tiny neural network on the ESP32-C3 learns a move you make up and links it to an action.
-- **Overfeed it and it explodes**: 4 foods, a ghost, sickness, poop, runaways, and random visits from a UFO.
-- **16 badges** to find.
+- **Overfeed it and it explodes**: 4 foods, a ghost, sickness, poop, and random visits from a UFO.
+- **8 badges** to find.
 - **Mood LED**: the RGB LED shows if Starbie is hungry, tired, bored or happy.
 - **Nights and special days**: moon and stars at night, fireworks on special days and your birthday.
 - **Alarm and timer** set from the remote page.
@@ -328,14 +328,12 @@ Stats are saved to flash after every action and every shake, so Starbie remember
 - **It explodes.** Feed it when it's already 100% full and it swells up. The third meal is one too many: it blows up, loses a whole level, and floats around as a ghost for a minute. Online visitors can't make this happen.
 - **It gets sick** from 5 cookies or cakes without an apple in between. It loses joy and energy and won't play until you give it MEDS.
 - **It poops** a while after a meal, and gets sadder until you clean up.
-- **It pukes** if you shake it within 30 seconds of a meal.
-- **It runs away** after 14 hours without any attention (nights don't count) and leaves a note. Shake or pet it 3 times to say sorry.
 
 Every few minutes something nice can happen too: a UFO borrows it, a butterfly comes by, or a gift lands. All the numbers are at the top of `Starbie.ino`.
 
 ### Badges
 
-There are 16 badges to find. They're on the last page behind Button 2, and on the remote page.
+There are 8 badges to find. They're on the last page behind Button 2, and on the remote page.
 
 ### Status LED
 
