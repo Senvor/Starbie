@@ -27,7 +27,7 @@
 #include <esp_crt_bundle.h>
 #include <mqtt_client.h>
 
-const char *const STARBIE_VERSION = "2.6.1";  // The website compares this one with the newest.
+const char *const STARBIE_VERSION = "2.7.0";  // The website compares this one with the newest.
 
 // =========================== BEGINNER SETTINGS ===========================
 // Everything most builders will want to customize is in this one section.
@@ -75,6 +75,7 @@ enum PetReaction {
   UFO_REACTION,
   BUTTERFLY_REACTION,
   GIFT_REACTION,
+  DRINK_REACTION,
 };
 
 struct MenuItem {
@@ -111,6 +112,9 @@ const uint8_t SCREEN_ROTATION = 2;
 // A small dead zone makes the ball rest in the center until the board is tilted.
 const float MENU_CENTER_DEADZONE = 0.8f;
 const float SHAKE_THRESHOLD = 7.0f;
+const int SHAKE_SWINGS = 4;               // A real shake goes to and fro. One knock doesn't count.
+const uint16_t SHAKE_SWING_MS = 400;      // The longest time between two swings.
+const uint16_t JUST_WOKEN_MS = 1500;      // Then moving Starbie does nothing yet.
 
 // Shake is the only movement that has an effect outside the radial menu.
 const int SHAKE_JOY_CHANGE = 5;
@@ -118,6 +122,7 @@ const int SHAKE_ENERGY_CHANGE = -2;
 const int SHAKE_FULLNESS_CHANGE = -1;
 
 // --- Buttons, levels, and the Star Catch game -----------------------------
+const uint32_t GO_HOME_MS = 12000;        // Forgotten pages close by themselves.
 const uint16_t BUTTON_HOLD_MS = 700;      // Hold this long for the second action.
 const int XP_PER_LEVEL = 25;
 const int XP_PER_ACTION = 2;
@@ -168,10 +173,27 @@ const uint32_t STUFFED_MS = 60000;      // How long it takes to forget one of th
 const uint32_t GHOST_MS = 60000;
 const int JUNK_TO_GET_SICK = 5;
 const int MOST_POOPS = 3;
+const int POOP_X[MOST_POOPS] = {8, 108, 58};
 const uint32_t POOP_SOONEST_MS = 40000;
 const uint32_t POOP_LATEST_MS = 90000;
 const uint32_t EVENT_SOONEST_MS = 4UL * 60UL * 1000UL;  // UFO, butterfly or gift.
 const uint32_t EVENT_LATEST_MS = 9UL * 60UL * 1000UL;
+
+// --- Focus, water and lasting moods ------------------------------------------
+const int FOCUS_MINUTES = 25;        // When you start it on Starbie itself.
+const int FOCUS_XP = 10;
+const int FOCUS_CALM_XP = 5;         // Extra if you never picked Starbie up.
+const uint32_t FOCUS_MAD_MS = 3500;
+const int WATER_MINUTES = 60;        // Until you choose something else on the website.
+const int WATER_STARTS = 8;          // No reminders at night. Hours, from 0 to 23.
+const int WATER_ENDS = 22;
+const uint32_t WATER_WAIT_MS = 10UL * 60UL * 1000UL;  // Then it stops asking.
+
+// Being nice adds to today's kindness, and bonks take some away. It decides what
+// kind of day Starbie has tomorrow.
+const int GRUMPY_BELOW = -15;
+const int CHEERFUL_FROM = 15;
+const int KIND_TO_CHEER_UP = 5;      // This many nice things end a grumpy day.
 
 // --- Badges -----------------------------------------------------------------
 struct Badge {
@@ -283,17 +305,24 @@ const float PHYSICS_STRENGTH = 55.0f;     // Bigger makes every shake wilder.
 const float PHYSICS_FLOOR_PULL = 3.0f;    // Lets it land when the board is flat.
 const float PHYSICS_BOUNCE = 0.72f;       // 0 is a sandbag, 1 is a rubber ball.
 const float PHYSICS_MAX_SPEED = 420.0f;   // Pixels per second.
-const float TIP_OVER_TILT = 3.2f;         // Tilt this far and Starbie slides off its feet.
-const float STAND_UP_TILT = 2.0f;         // Closer to level than this, it stands up again.
+const uint16_t TIP_OVER_MS = 400;         // ...for this long.
+const float TIP_OVER_TILT = 4.5f;         // Tilt this far and Starbie slides off its feet.
+const float STAND_UP_TILT = 3.0f;         // Closer to level than this, it stands up again.
 const uint16_t TUMBLE_MIN_MS = 1200;      // Keeps tumbling at least this long after a shake.
 const uint16_t LEVEL_BEFORE_STANDING_MS = 350;
 const uint16_t BONK_COMBO_MS = 2500;      // The bonk counter restarts after this pause.
 const uint16_t TUMBLE_LAND_MS = 350;      // Getting back on its feet.
 const uint16_t DIZZY_MS = 1800;
 
-// Too many bonks in one go make Starbie angry. Any menu action calms it down.
-const int ANGRY_BONKS = 10;
-const uint16_t ANGRY_MS = 15000;
+// Things that make Starbie angry. Patting or feeding it calms it down.
+const int ANGRY_BONKS = 6;                // In one go
+const int ANGRY_SHAKES = 3;               // Within...
+const uint32_t ANGRY_SHAKES_MS = 25000;
+const int ANGRY_POKES = 6;                // Petting or playing without a break, within...
+const uint32_t ANGRY_POKES_MS = 30000;
+const uint16_t UPSIDE_DOWN_MS = 4000;     // Held on its head for this long
+const uint32_t RANT_EVERY_MS = 5UL * 60UL * 1000UL;  // When it is starving, bored or in a dirty room
+const uint16_t ANGRY_MS = 20000;
 
 const uint32_t NAP_DURATION_MS = 48000;
 const uint16_t NAP_YAWN_MS = 1100;
@@ -309,12 +338,15 @@ const float BALL_CHASE_SPEED = 0.1f;     // Pixels per millisecond.
 
 const uint16_t PAT_DURATION_MS = 3200;
 const uint16_t FIRE_MS = 1600;           // Extra time for the chilli.
+const uint16_t LAST_BITE_MS = COOKIE_DROP_MS + COOKIE_BITES * COOKIE_BITE_MS + 500;  // Then it bursts.
 const uint16_t BLAST_SWELL_MS = 1700;
 const uint16_t BLAST_DURATION_MS = 5000;
 const uint16_t CLEAN_DURATION_MS = 1800;
 const uint16_t UFO_DURATION_MS = 7500;
 const uint16_t BUTTERFLY_DURATION_MS = 8000;
 const uint16_t GIFT_DURATION_MS = 5500;
+const uint16_t DRINK_DURATION_MS = 3000;
+const uint16_t DREAM_MS = 9000;          // One dream, and a short pause after it.
 
 // Each byte stores eight pixels, left to right. This is only the body, the ear
 // and the flower. The eyes, mouth and feet are drawn by drawPetFace() and
@@ -479,7 +511,8 @@ const float MPU_COUNTS_PER_G = 4096.0f;  // At the plus or minus 8 g range.
 const float MPU_COUNTS_PER_DEGREE = 32.8f;  // At plus or minus 1000 degrees per second.
 const uint16_t DHT_READ_INTERVAL_MS = 2200;
 const uint16_t SHAKE_COOLDOWN_MS = 650;
-const uint16_t SETTLE_MS = 3000;  // After the screen goes off, moving doesn't wake it yet.
+const uint16_t SETTLE_MS = 3000;     // With the screen off, it has to lie still this long first...
+const uint16_t PICKED_UP_MS = 250;   // ...and then a short knock on the table is not enough.
 const float STANDARD_GRAVITY = 9.80665f;
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1, 400000UL, 400000UL);
@@ -517,6 +550,7 @@ enum View {
   TEACH_VIEW,
   TOP_VIEW,
   BADGES_VIEW,
+  FOCUS_VIEW,
 };
 
 // Every setting is a small number that picks one of the choices below.
@@ -531,6 +565,7 @@ struct Settings {
   uint8_t share;     // Visitors see the real screen.
   int birthday;      // Month * 100 + day, or 0.
   int alarmMinute;   // Minutes after midnight, or -1.
+  int waterMinutes;  // Between two reminders, or 0.
 };
 
 // What has to survive when the power goes off, besides the stats.
@@ -538,11 +573,20 @@ struct PetLife {
   uint8_t poops;
   uint8_t sick;
   uint8_t unused;
-  uint8_t version;         // 0 is from version 2.6.0, which had 16 badges.
+  uint8_t version;         // 0 is from 2.6.0, which had 16 badges, and 1 from 2.6.1.
   uint32_t badges;         // One bit for each badge.
-  uint16_t unused2;
+  int16_t kindness;        // Of today.
   uint16_t pets;
-  uint16_t unused3[4];
+  uint16_t today;          // Which day that was, or 0.
+  uint8_t temper;          // One of the tempers below, all day long.
+  uint8_t glasses;         // Of water, today.
+  uint16_t unused2[2];
+};
+
+enum Temper {
+  ORDINARY_DAY,
+  CHEERFUL_DAY,
+  GRUMPY_DAY,
 };
 
 struct TopScore {
@@ -659,6 +703,19 @@ uint32_t lastBonkAt = 0;
 uint32_t landingStartedAt = 0;
 uint32_t levelSince = 0;
 bool gotFurious = false;
+const char *angryWords = "";      // What it shouts then.
+int shakeCount = 0;
+uint32_t firstShakeAt = 0;
+int pokeCount = 0;
+uint32_t firstPokeAt = 0;
+uint32_t lastRantAt = 0;
+uint32_t wokeUpAt = 0;            // The screen, not the pet.
+bool canWakeUp = false;           // It has been lying still since the screen went off.
+uint32_t stillSince = 0;
+int walkGoal = -1;                // Where you touched the screen on the website.
+float touchedX = 0.0f;            // The same, for the basket in Star Catch.
+uint32_t touchedUntil = 0;
+
 uint32_t dizzyUntil = 0;
 uint32_t angryUntil = 0;
 
@@ -681,8 +738,8 @@ const int SPARK_COUNT = 16;
 Spark sparks[SPARK_COUNT];
 int nextSpark = 0;
 
-// MAX, 5 min, no needs, light, phone, not online, no hat, not shared, no birthday, no alarm
-Settings settings = {2, 2, 0, 1, 1, 0, 0, 0, 0, -1};
+// MAX, 5 min, no needs, light, phone, not online, no hat, not shared, no birthday, no alarm, water
+Settings settings = {2, 2, 0, 1, 1, 0, 0, 0, 0, -1, WATER_MINUTES};
 int selectedSetting = 0;
 int xp = 0;
 int bestScore = 0;
@@ -710,19 +767,23 @@ enum Ringing {
   NOT_RINGING,
   ALARM_RINGING,
   TIMER_RINGING,
+  FOCUS_RINGING,
 };
 int ringing = NOT_RINGING;
 uint32_t ringStartedAt = 0;
 bool timerRunning = false;
 uint32_t timerEndsAt = 0;
-bool wearHat = true;                 // Off while Starbie is flying around.
+bool wearHat = true;                 // Off while takePicture() draws it.
+bool plainHead = false;              // Two ears, because a hat goes on later.
 volatile int updatePercent = -1;     // -1 means that no update is being installed.
 const char *volatile updateMessage = "";
 volatile bool updateWanted = false;
 
 PetLife life = {};
 int stuffed = 0;                 // Meals while it was already full.
+int stuffedBefore = 0;           // Before this meal, because the belly grows bite by bite.
 uint32_t stuffedAt = 0;
+bool aboutToBlast = false;      // It bursts as soon as it has eaten the last bite.
 int junkEaten = 0;
 uint32_t ghostUntil = 0;         // 0 means that it is not a ghost.
 uint32_t poopAt = 0;             // 0 means that nothing is coming.
@@ -734,7 +795,17 @@ const char *giftText = "";
 uint32_t nextEventAt = 0;
 uint32_t lastLifeMinuteAt = 0;
 int selectedBadge = 0;
-bool foodMenu = false;           // The tilt menu shows the food instead.
+bool foodMenu = false;           // The tilt menu shows the food instead...
+bool funMenu = false;            // ...or what you get by holding Button 1.
+uint32_t focusEndsAt = 0;        // 0 means that nobody is focusing.
+uint32_t focusLength = 0;
+uint32_t focusMadUntil = 0;
+int focusPickups = 0;
+bool thirsty = false;            // Asking you to drink something.
+uint32_t thirstySince = 0;
+uint32_t lastWaterAt = 0;
+int kindThings = 0;              // Since this grumpy day began.
+int dream = -1;                  // Which one of DREAMS, or -1.
 bool byVisitor = false;          // Somebody online is doing this, not its owner.
 bool spoke = false;              // say() was used since this was set to false.
 char sayText[21] = "";
@@ -745,6 +816,9 @@ bool isNapping();
 bool isNight();
 uint32_t sceneDuration();
 void saveLife();
+void beKind(int amount);
+int swollenSize(uint32_t now);
+void startScene(PetReaction reaction);
 void earnBadge(int badge);
 void say(const char *text);
 void printAt(int x, int y, const char *text, int size = 1);
@@ -814,6 +888,7 @@ void loadPet() {
   settings.share = constrain(static_cast<int>(preferences.getInt("share", 0)), 0, 1);
   settings.birthday = constrain(static_cast<int>(preferences.getInt("bday", 0)), 0, 1231);
   settings.alarmMinute = constrain(static_cast<int>(preferences.getInt("alarm", -1)), -1, 1439);
+  settings.waterMinutes = constrain(static_cast<int>(preferences.getInt("water", WATER_MINUTES)), 0, 600);
   takeOffHat();
   if (preferences.getBytes("life", &life, sizeof(life)) != sizeof(life)) {
     memset(&life, 0, sizeof(life));
@@ -826,7 +901,11 @@ void loadPet() {
       kept |= (life.badges >> oldPlaces[i] & 1) << i;
     }
     life.badges = kept;
-    life.version = 1;
+  }
+  if (life.version < 2) {
+    life.kindness = 0;
+    life.today = life.temper = life.glasses = 0;
+    life.version = 2;
   }
 }
 
@@ -845,6 +924,7 @@ void saveSettings() {
   preferences.putInt("share", settings.share);
   preferences.putInt("bday", settings.birthday);
   preferences.putInt("alarm", settings.alarmMinute);
+  preferences.putInt("water", settings.waterMinutes);
 }
 
 void applyBrightness() {
@@ -933,6 +1013,14 @@ void updateRgbLed() {
     target[1] = now - sceneStartedAt > BLAST_SWELL_MS ? target[0] * 0.5f : 0.0f;
   } else if (ghostUntil != 0) {
     target[0] = target[1] = target[2] = 90.0f * breath;  // Ghostly white
+  } else if (currentView == FOCUS_VIEW) {
+    const bool mad = now < focusMadUntil;
+    target[0] = mad ? 255.0f : 0.0f;      // Calm teal, so that it doesn't distract you
+    target[1] = mad ? 0.0f : 60.0f * breath;
+    target[2] = mad ? 0.0f : 50.0f * breath;
+  } else if (thirsty || (sceneStartedAt != 0 && scene == DRINK_REACTION)) {
+    target[1] = 90.0f * breath;           // Water
+    target[2] = 255.0f * breath;
   } else if (tumbling && now - lastBonkAt < 120) {
     // Every bonk flashes the next colour of the rainbow straight away.
     const float hue = bonkCount * 0.17f;
@@ -1092,6 +1180,22 @@ void updateDht() {
   }
 }
 
+struct Dream {
+  const char *words;  // What it says when it wakes up. Up to 20 letters.
+};
+enum DreamNumber {
+  COOKIE_DREAM, STAR_DREAM, LOVE_DREAM, ALIEN_DREAM, OCEAN_DREAM, BLAST_DREAM,
+};
+const Dream DREAMS[] = {  // Same order as above.
+  {"dreamed of cookies!"},
+  {"dreamed i could fly"},
+  {"dreamed of you <3"},
+  {"dreamed of aliens..."},
+  {"dreamed i'm a fish"},
+  {"had a nightmare..."},
+};
+const int DREAM_COUNT = sizeof(DREAMS) / sizeof(DREAMS[0]);
+
 const int PET_FARTHEST_X = SCREEN_WIDTH - PET_SPRITE_WIDTH;
 
 bool isNapping() {
@@ -1113,6 +1217,7 @@ uint32_t sceneDuration() {
     case UFO_REACTION: return UFO_DURATION_MS;
     case BUTTERFLY_REACTION: return BUTTERFLY_DURATION_MS;
     case GIFT_REACTION: return GIFT_DURATION_MS;
+    case DRINK_REACTION: return DRINK_DURATION_MS;
     default: return PAT_DURATION_MS;
   }
 }
@@ -1122,6 +1227,9 @@ void updatePetTimers() {
   if (nappingUntil != 0 && !isNapping()) {
     nappingUntil = 0;  // The pet wakes naturally when its nap time is over.
     petHopStartedAt = now;
+    if (dream >= 0) {
+      say(DREAMS[dream].words);
+    }
   }
   if (sceneStartedAt != 0 && now - sceneStartedAt >= sceneDuration()) {
     if (scene == CHASE_REACTION) {  // The ball from the game becomes the toy again.
@@ -1150,11 +1258,20 @@ void updatePetTimers() {
 // Walks one pixel at a time, turns around at the edges, and sometimes stops to
 // look around. Returns true while the pet is really moving.
 bool updateWalk(uint32_t now) {
+  if (walkGoal >= 0) {
+    if (abs(petX - walkGoal) <= 1) {  // There!
+      walkGoal = -1;
+      pauseStartsAt = now;
+      pauseEndsAt = now + 2500;
+    } else {
+      walkDirection = walkGoal > petX ? 1 : -1;
+    }
+  }
   if (now >= pauseEndsAt) {
     pauseStartsAt = now + random(4000, 9000);
     pauseEndsAt = pauseStartsAt + random(1500, 3000);
   }
-  if (now >= pauseStartsAt && now >= angryUntil) {
+  if (now >= pauseStartsAt && now >= angryUntil && walkGoal < 0) {
     const bool lookBack = now - pauseStartsAt > 500 && now + 400 < pauseEndsAt;
     petFacing = lookBack ? -walkDirection : walkDirection;
     lastWalkAt = now;
@@ -1163,7 +1280,7 @@ bool updateWalk(uint32_t now) {
   if (now - lastWalkAt > 500) {
     lastWalkAt = now;  // Another screen was open. Do not catch up in one jump.
   }
-  const uint32_t pixelMs = now < angryUntil ? PET_WALK_PIXEL_MS / 3
+  const uint32_t pixelMs = now < angryUntil || walkGoal >= 0 ? PET_WALK_PIXEL_MS / 3
                            : isNight() || life.sick || isGhost() ? PET_WALK_PIXEL_MS * 2
                                               : PET_WALK_PIXEL_MS;
   while (now - lastWalkAt >= pixelMs) {
@@ -1245,6 +1362,146 @@ bool canAct() {
   return !isGhost();
 }
 
+// Remembers how nice today was. One nice thing too many doesn't count double.
+void beKind(int amount) {
+  life.kindness = constrain(life.kindness + amount, -100, 100);
+  if (life.temper == GRUMPY_DAY && amount > 0 && ++kindThings >= KIND_TO_CHEER_UP) {
+    life.temper = ORDINARY_DAY;
+    saveLife();
+    say("ok, we're good now");
+  }
+}
+
+// A new day: yesterday decides how Starbie feels, and the glasses start again.
+void updateDay() {
+  struct tm parts;
+  if (!localClock(&parts)) {
+    return;
+  }
+  const uint16_t today = (parts.tm_year * 366 + parts.tm_yday) % 65000 + 1;
+  if (today == life.today) {
+    return;
+  }
+  if (life.today != 0) {
+    life.temper = life.kindness <= GRUMPY_BELOW    ? GRUMPY_DAY
+                  : life.kindness >= CHEERFUL_FROM ? CHEERFUL_DAY
+                                                   : ORDINARY_DAY;
+  }
+  life.today = today;
+  life.kindness = 0;
+  life.glasses = 0;
+  kindThings = 0;
+  saveLife();
+}
+
+// ----------------------------------- Focus -----------------------------------
+void startFocus(int minutes) {
+  stopTumble();
+  thirsty = false;
+  nappingUntil = 0;
+  sceneStartedAt = 0;
+  focusPickups = 0;
+  focusMadUntil = 0;
+  focusLength = minutes * 60000UL;
+  focusEndsAt = max(1UL, static_cast<unsigned long>(millis() + focusLength));
+  restingX = accelerationX;
+  restingY = accelerationY;
+  restingZ = accelerationZ;
+  currentView = FOCUS_VIEW;
+}
+
+void stopFocus() {
+  focusEndsAt = 0;
+  if (currentView == FOCUS_VIEW) {
+    currentView = PET_VIEW;
+  }
+}
+
+void updateFocus() {
+  if (focusEndsAt == 0) {
+    return;
+  }
+  const uint32_t now = millis();
+  if (static_cast<int32_t>(now - focusEndsAt) >= 0) {
+    const int reward = FOCUS_XP + (focusPickups == 0 ? FOCUS_CALM_XP : 0);
+    stopFocus();
+    changePet(10, 0, 0);
+    beKind(3);
+    addXp(reward);
+    savePet();
+    startRinging(FOCUS_RINGING);
+    return;
+  }
+  if (ringing || screenAsleep) {  // An alarm interrupts it, and it goes on afterwards.
+    focusMadUntil = now + 1;                    // Picking it up for that is fine.
+    stillSince = now;
+    return;
+  }
+  currentView = FOCUS_VIEW;
+  lastActivityAt = now;
+  // Moving Starbie means that you are playing with it instead.
+  const float moved = fabsf(accelerationX - restingX) + fabsf(accelerationY - restingY) +
+                      fabsf(accelerationZ - restingZ);
+  if (!mpuFound || now - (focusEndsAt - focusLength) < SETTLE_MS || now < focusMadUntil) {
+    stillSince = now;
+    restingX = accelerationX;
+    restingY = accelerationY;
+    restingZ = accelerationZ;
+  } else if (moved <= 5.0f) {
+    stillSince = now;
+  } else if (now - stillSince >= PICKED_UP_MS) {
+    focusPickups++;
+    focusMadUntil = now + FOCUS_MAD_MS;
+  }
+}
+
+// ----------------------------------- Water -----------------------------------
+void drinkWater() {
+  thirsty = false;
+  lastWaterAt = millis();
+  life.glasses = min(life.glasses + 1, 99);
+  beKind(1);
+  changePet(2, 0, 0);
+  addXp(1);
+  savePet();
+  saveLife();
+  startScene(DRINK_REACTION);
+  char text[21];
+  snprintf(text, sizeof(text), "glass %d today!", life.glasses);
+  say(text);
+}
+
+void updateWater() {
+  const uint32_t now = millis();
+  if (thirsty) {
+    if (now - thirstySince >= WATER_WAIT_MS || settings.waterMinutes == 0) {
+      thirsty = false;
+      lastWaterAt = now;
+    }
+    return;
+  }
+  if (settings.waterMinutes == 0 || now - lastWaterAt < settings.waterMinutes * 60000UL) {
+    return;
+  }
+  struct tm parts;
+  if (localClock(&parts) && (parts.tm_hour < WATER_STARTS || parts.tm_hour >= WATER_ENDS)) {
+    lastWaterAt = now;
+    return;
+  }
+  // Wait until it doesn't interrupt anything.
+  if (currentView != PET_VIEW || sceneStartedAt != 0 || tumbling || isGhost() || isNapping() ||
+      ringing || focusEndsAt != 0 || (screenAsleep && putToSleepByHand)) {
+    return;
+  }
+  thirsty = true;
+  thirstySince = now;
+  sayUntil = 0;
+  if (screenAsleep) {
+    wakeScreen();
+  }
+  lastActivityAt = now;
+}
+
 void startScene(PetReaction reaction) {
   const uint32_t now = max(1UL, static_cast<unsigned long>(millis()));
   if (sceneStartedAt != 0) {
@@ -1271,10 +1528,12 @@ void blast() {
   levelUpEndsAt = 0;
   pet.fullness = 30;
   changePet(-25, 0, 0);
+  beKind(-20);
   takeOffHat();
   savePet();
   saveSettings();
   stuffed = 0;
+  aboutToBlast = false;
   junkEaten = 0;
   poopAt = 0;
   sickSoon = false;
@@ -1289,6 +1548,9 @@ void blast() {
 
 void feed(int food) {
   const uint32_t now = millis();
+  if (aboutToBlast) {
+    return;  // Too late!
+  }
   if (food == MEDICINE) {
     if (!life.sick) {
       say("but i'm not sick!");
@@ -1298,16 +1560,14 @@ void feed(int food) {
     junkEaten = 0;
     saveLife();
   } else {
+    stuffedBefore = stuffed;
     if (pet.fullness >= 100) {
       if (byVisitor) {  // Only its owner can make it burst.
         say("too full, thanks!");
         return;
       }
       stuffedAt = now;
-      if (++stuffed >= MEALS_TO_BLAST) {
-        blast();
-        return;
-      }
+      aboutToBlast = ++stuffed >= MEALS_TO_BLAST;
     }
     if (food == APPLE) {
       junkEaten = 0;
@@ -1324,8 +1584,13 @@ void feed(int food) {
   savePet();
   eatenFood = food;
   startScene(EAT_REACTION);
+  if (stuffed == 0) {
+    beKind(1);
+  }
   if (stuffed > 0) {
-    say(stuffed == 1 ? "ugh... so full..." : "i'm gonna POP!!");
+    say(stuffed == 1   ? "ugh... so full..."
+        : aboutToBlast ? "just one more bite.."
+                       : "i'm gonna POP!!");
   }
   if (food == CHILLI) {
     earnBadge(SPICY_BADGE);
@@ -1344,6 +1609,7 @@ void cleanUp() {
   addXp(XP_PER_ACTION);
   savePet();
   startScene(CLEAN_REACTION);
+  beKind(2);
 }
 
 void startEvent() {
@@ -1369,16 +1635,23 @@ void startEvent() {
 // Everything that happens to Starbie by itself.
 void updateLife() {
   const uint32_t now = millis();
+  updateDay();
+  updateFocus();
+  updateWater();
   if (isGhost() && now >= ghostUntil) {
     ghostUntil = 0;
     petHopStartedAt = now;
     say("i'm alive again!");
   }
-  if (stuffed > 0 && now - stuffedAt >= STUFFED_MS) {
+  if (aboutToBlast && !tumbling && !ringing && currentView == PET_VIEW && !thirsty &&
+      (sceneStartedAt == 0 || (scene == EAT_REACTION && now - sceneStartedAt >= LAST_BITE_MS))) {
+    blast();
+  }
+  if (stuffed > 0 && !aboutToBlast && now - stuffedAt >= STUFFED_MS) {
     stuffed--;
     stuffedAt = now;
   }
-  const bool free = sceneStartedAt == 0 && !tumbling && !isGhost() && !ringing;
+  const bool free = sceneStartedAt == 0 && !tumbling && !isGhost() && !ringing && !thirsty && focusEndsAt == 0;
   if (poopAt != 0 && now >= poopAt && free && !isNapping()) {
     poopAt = 0;
     if (life.poops < MOST_POOPS) {
@@ -1386,6 +1659,18 @@ void updateLife() {
       saveLife();
       petHopStartedAt = now;
       say("oops... i pooped");
+    }
+  }
+
+  if (free && !isNapping() && !screenAsleep && currentView == PET_VIEW && now >= angryUntil &&
+      now - lastRantAt >= RANT_EVERY_MS) {
+    lastRantAt = now;
+    if (pet.fullness <= 10) {
+      makeAngry("FEED ME NOW!!");
+    } else if (life.poops == MOST_POOPS) {
+      makeAngry("CLEAN MY ROOM!!");
+    } else if (pet.joy <= 10) {
+      makeAngry("PLAY WITH ME!!");
     }
   }
 
@@ -1405,6 +1690,11 @@ void updateLife() {
     return;
   }
   lastLifeMinuteAt = now;
+  static int savedKindness = 0;
+  if (life.kindness != savedKindness) {
+    savedKindness = life.kindness;
+    saveLife();
+  }
   if (!screenAsleep && !isGhost() && (life.poops > 0 || life.sick)) {
     changePet(-life.poops - life.sick, -life.sick, 0);
     savePet();
@@ -1417,6 +1707,20 @@ void stopTumble() {
     petX = constrain(static_cast<int>(tumbleX) - 16, 0, PET_FARTHEST_X);
     lastWalkAt = millis();
   }
+}
+
+void makeAngry(const char *words) {
+  const uint32_t now = millis();
+  angryUntil = max(now, dizzyUntil) + ANGRY_MS;  // First dizzy, then furious.
+  pokeCount = shakeCount = 0;
+  beKind(-6);
+  say(words);
+}
+
+// It is flying around right now, and gets angry once it is back on its feet.
+void annoy(const char *words) {
+  gotFurious = true;
+  angryWords = words;
 }
 
 void startTumble(bool shaken) {
@@ -1453,7 +1757,9 @@ void bonk(float wallX, float wallY, float impact) {
     bonkCount = 0;
   }
   bonkCount++;
-  gotFurious = gotFurious || bonkCount >= ANGRY_BONKS;
+  if (bonkCount >= ANGRY_BONKS && !gotFurious) {
+    annoy("OW! STOP THAT!!");
+  }
   if (bonkCount >= 15) {
     earnBadge(BONK_BADGE);
   }
@@ -1522,14 +1828,24 @@ void updateTumble() {
   const float sideways = fabsf(pullX());
   if (!tumbling) {
     // Tilting the board far enough makes a standing Starbie slide or fall.
-    if (mpuFound && !isNapping() && sceneStartedAt == 0 &&
-        (sideways > TIP_OVER_TILT || pullY() < -1.0f)) {
+    static uint32_t standingAt = 0;  // The last moment that it stood well.
+    if (!mpuFound || isNapping() || sceneStartedAt != 0 || now - wokeUpAt < JUST_WOKEN_MS ||
+        (sideways <= TIP_OVER_TILT && pullY() >= -1.0f)) {
+      standingAt = now;
+    } else if (now - standingAt >= TIP_OVER_MS) {
+      standingAt = now;
       startTumble(false);
     }
     return;
   }
 
   const bool level = sideways < STAND_UP_TILT && pullY() > 0.0f;
+  static uint32_t notOnItsHeadAt = 0;
+  if (pullY() > -4.0f) {
+    notOnItsHeadAt = now;
+  } else if (now - notOnItsHeadAt >= UPSIDE_DOWN_MS) {
+    annoy("i was UPSIDE DOWN!!");
+  }
   if (landingStartedAt != 0) {
     if (now - landingStartedAt >= TUMBLE_LAND_MS) {
       stopTumble();
@@ -1537,7 +1853,7 @@ void updateTumble() {
         dizzyUntil = now + DIZZY_MS;
       }
       if (gotFurious) {
-        angryUntil = max(now, dizzyUntil) + ANGRY_MS;  // First dizzy, then furious.
+        makeAngry(angryWords);
       }
     }
     return;
@@ -1629,11 +1945,25 @@ void updateToy() {
 void shakePet() {
   lastShakeAt = millis();
   lastActivityAt = lastShakeAt;
+  const bool wasNapping = isNapping();
   nappingUntil = 0;  // A shake wakes a sleeping pet right away.
+  if (thirsty) {
+    drinkWater();
+    return;
+  }
   if (!canAct()) {
     return;
   }
   startTumble(true);
+  if (lastShakeAt - firstShakeAt > ANGRY_SHAKES_MS) {
+    firstShakeAt = lastShakeAt;
+    shakeCount = 0;
+  }
+  if (wasNapping) {
+    annoy("i was SLEEPING!!");
+  } else if (++shakeCount >= ANGRY_SHAKES) {
+    annoy("STOP SHAKING ME!!");
+  }
   changePet(SHAKE_JOY_CHANGE, SHAKE_ENERGY_CHANGE, SHAKE_FULLNESS_CHANGE);
   savePet();
 }
@@ -1647,8 +1977,21 @@ void checkForShake() {
                                 accelerationY * accelerationY +
                                 accelerationZ * accelerationZ);
   const uint32_t now = millis();
-  if (fabsf(magnitude - STANDARD_GRAVITY) >= SHAKE_THRESHOLD &&
-      now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
+  // Putting Starbie down gives one short knock. A shake keeps going.
+  static int swings = 0;
+  static uint32_t lastSwingAt = 0;
+  static bool wasStrong = false;
+  const bool strong = fabsf(magnitude - STANDARD_GRAVITY) >= SHAKE_THRESHOLD;
+  if (now - lastSwingAt > SHAKE_SWING_MS || now - wokeUpAt < JUST_WOKEN_MS) {
+    swings = 0;
+  }
+  if (strong && now - lastSwingAt >= (wasStrong ? 120 : 60)) {
+    swings++;
+    lastSwingAt = now;
+  }
+  wasStrong = strong;
+  if (swings >= SHAKE_SWINGS && now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
+    swings = 0;
     if (ringing) {
       ringing = NOT_RINGING;  // A shake only switches the alarm off.
       lastShakeAt = now;
@@ -1661,6 +2004,7 @@ void checkForShake() {
 void openMenu(bool food) {
   currentView = MENU_VIEW;
   foodMenu = food;
+  funMenu = false;
   selectedMenuItem = -1;
   menuBallX = MENU_CENTER_X;
   menuBallY = MENU_CENTER_Y;
@@ -1683,6 +2027,23 @@ void doAction(int action) {
     say(life.sick ? "too sick to play..." : "too tired to play...");
     return;
   }
+  const uint32_t now = millis();
+  const bool angry = now < angryUntil;
+  if (angry && item.reaction != PAT_REACTION) {
+    say(item.reaction == NAP_REACTION ? "NO! i'm too angry" : "hmph! NO.");
+    return;
+  }
+  if (!byVisitor && item.reaction != NAP_REACTION) {
+    if (now - firstPokeAt > ANGRY_POKES_MS) {
+      firstPokeAt = now;
+      pokeCount = 0;
+    }
+    if (++pokeCount >= ANGRY_POKES) {
+      sceneStartedAt = 0;
+      makeAngry("STOP POKING ME!!");
+      return;
+    }
+  }
   changePet(item.joyChange, item.energyChange, item.fullnessChange);
   addXp(XP_PER_ACTION);
   savePet();
@@ -1692,10 +2053,16 @@ void doAction(int action) {
     }
     sceneStartedAt = petHopStartedAt = dizzyUntil = angryUntil = 0;
     nappingUntil = millis() + NAP_DURATION_MS;
+    dream = -1;
+    beKind(1);
     return;
   }
   startScene(item.reaction);
+  beKind(1);
   if (item.reaction == PAT_REACTION) {
+    if (angry) {
+      say("ok... i forgive you");
+    }
     life.pets = min(life.pets + 1, 60000);
     if (life.pets % 5 == 0) {
       saveLife();
@@ -2176,7 +2543,15 @@ void updateMoves() {
 
 void chooseMenuItem() {
   if (selectedMenuItem != -1) {  // Keep the menu open until the ball reaches a choice.
-    if (foodMenu) {
+    if (funMenu) {
+      if (selectedMenuItem == 0) {
+        startFocus(FOCUS_MINUTES);
+      } else if (selectedMenuItem == 1) {
+        startGame();
+      } else {
+        currentView = selectedMenuItem == 2 ? BADGES_VIEW : TOP_VIEW;
+      }
+    } else if (foodMenu) {
       const int food = selectedMenuItem == CAKE && life.sick ? MEDICINE : selectedMenuItem;
       currentView = PET_VIEW;
       if (canAct()) {
@@ -2239,7 +2614,8 @@ void updateGame() {
   float yTilt;
   readTilt(xTilt, yTilt);
   const float targetX = SCREEN_WIDTH / 2 + (xTilt / MENU_TILT_LIMIT) * SCREEN_WIDTH * 0.75f;
-  basketX += (targetX - basketX) * min(1.0f, frameMs * 0.008f);
+  const bool touched = static_cast<int32_t>(touchedUntil - millis()) > 0;
+  basketX += ((touched ? touchedX : targetX) - basketX) * min(1.0f, frameMs * (touched ? 0.02f : 0.008f));
   basketX = constrain(basketX, BASKET_WIDTH / 2.0f, SCREEN_WIDTH - BASKET_WIDTH / 2.0f);
 
   starY += min(GAME_START_SPEED + gameScore * GAME_SPEED_PER_STAR, GAME_MAX_SPEED) *
@@ -2261,6 +2637,8 @@ void sleepScreen(bool byHand) {
   screenAsleep = true;
   fellAsleepAt = millis();
   putToSleepByHand = byHand;
+  canWakeUp = false;
+  stillSince = fellAsleepAt;
   currentView = PET_VIEW;
   restingX = accelerationX;
   restingY = accelerationY;
@@ -2270,22 +2648,27 @@ void sleepScreen(bool byHand) {
 
 void wakeScreen() {
   screenAsleep = false;
-  lastActivityAt = millis();
+  lastActivityAt = wokeUpAt = millis();
   display.ssd1306_command(SSD1306_DISPLAYON);
 }
 
 void updateScreenSleep() {
   if (screenAsleep) {
-    if (millis() - fellAsleepAt < SETTLE_MS || !mpuFound) {
-      restingX = accelerationX;  // Time to put it down without waking it.
-      restingY = accelerationY;
-      restingZ = accelerationZ;
-      return;
-    }
-    // Picking Starbie up wakes it, just like pressing a button does.
-    if (fabsf(accelerationX - restingX) + fabsf(accelerationY - restingY) +
-                    fabsf(accelerationZ - restingZ) > 4.0f) {
-      wakeScreen();
+    const uint32_t now = millis();
+    const float moved = fabsf(accelerationX - restingX) + fabsf(accelerationY - restingY) +
+                        fabsf(accelerationZ - restingZ);
+    if (!canWakeUp) {  // You are still putting it down, or carrying it somewhere.
+      if (moved > 1.5f) {
+        restingX = accelerationX;
+        restingY = accelerationY;
+        restingZ = accelerationZ;
+        stillSince = now;
+      }
+      canWakeUp = mpuFound && now - stillSince >= SETTLE_MS;
+    } else if (moved <= 4.0f) {
+      stillSince = now;
+    } else if (now - stillSince >= PICKED_UP_MS) {
+      wakeScreen();  // Picking Starbie up wakes it, just like pressing a button does.
     }
     return;
   }
@@ -3059,6 +3442,12 @@ const char *moodName() {
   if (isGhost()) {
     return "ghost";
   }
+  if (focusEndsAt != 0) {
+    return "studying";
+  }
+  if (thirsty) {
+    return "thirsty";
+  }
   if (tumbling) {
     return "flying";
   }
@@ -3083,7 +3472,14 @@ const char *moodName() {
   if (pet.energy <= 25) {
     return "sleepy";
   }
-  return pet.joy <= 25 ? "bored" : "happy";
+  return pet.joy <= 25                  ? "bored"
+         : life.temper == GRUMPY_DAY   ? "grumpy"
+         : life.temper == CHEERFUL_DAY ? "cheerful"
+                                       : "happy";
+}
+
+int focusSecondsLeft() {
+  return focusEndsAt == 0 ? 0 : max(0, static_cast<int>(static_cast<int32_t>(focusEndsAt - millis()) / 1000) + 1);
 }
 
 int timerSecondsLeft() {
@@ -3108,7 +3504,8 @@ String stateAsJson() {
            "\"id\":\"%s\",\"online\":%d,\"live\":%d,\"screen\":1,"
            "\"moves\":%d,\"learning\":%d,\"teaching\":%d,\"sleep\":%d,"
            "\"free\":%d,\"error\":%d,\"ver\":\"%s\",\"stage\":%d,\"hat\":%d,"
-           "\"share\":%d,\"bday\":%d,\"alarm\":%d,\"timer\":%d,\"life\":%d,\"badges\":%lu}",
+           "\"share\":%d,\"bday\":%d,\"alarm\":%d,\"timer\":%d,\"life\":%d,\"badges\":%lu,"
+           "\"focus\":%d,\"water\":%d,\"glasses\":%d}",
            pet.joy, pet.energy, pet.fullness, petLevel(), xp % XP_PER_LEVEL, XP_PER_LEVEL,
            bestScore, moodName(), settings.brightness, settings.needs, settings.moodLight,
            static_cast<int>(netStatus), static_cast<int>(outsideSky),
@@ -3118,7 +3515,8 @@ String stateAsJson() {
            static_cast<int>(ESP.getFreeHeap() / 1024), static_cast<int>(onlineError),
            STARBIE_VERSION, petStage(), settings.hat, settings.share, settings.birthday,
            settings.alarmMinute, timerSecondsLeft(), lifeAsNumber(),
-           static_cast<unsigned long>(life.badges));
+           static_cast<unsigned long>(life.badges), focusSecondsLeft(), settings.waterMinutes,
+           life.glasses);
   return String(text);
 }
 
@@ -3168,6 +3566,97 @@ void saveWifi(char *details) {
   outsideSky = SKY_UNKNOWN;
   netStatus = netSettings.network[0] ? NET_WORKING : NET_NOT_SET_UP;
   netRefresh = true;
+}
+
+// The picture on the website works like a touchscreen. "how" is a letter: tap, hold,
+// drag, or swipe, which also has a direction.
+void touchPet(int x, int y, char how, int swipeX, int swipeY) {
+  const uint32_t now = millis();
+  const int size = swollenSize(now);
+  const bool onPet = abs(x - (petX + 16)) <= 18 * size / 100 && y >= SCREEN_HEIGHT - 36 * size / 100;
+  if (!canAct() || tumbling) {
+    return;
+  }
+  if (how == 's') {  // Throw it!
+    if (sceneStartedAt == 0) {
+      shakePet();
+      tumbleSpeedX = constrain(swipeX * 9.0f, -PHYSICS_MAX_SPEED, PHYSICS_MAX_SPEED);
+      tumbleSpeedY = constrain(swipeY * 9.0f, -PHYSICS_MAX_SPEED, PHYSICS_MAX_SPEED);
+    }
+    return;
+  }
+  if (how == 'h') {
+    openMenu(false);
+    funMenu = !onPet;
+    return;
+  }
+  if (how != 't' || sceneStartedAt != 0) {
+    return;
+  }
+  for (int i = 0; i < life.poops; i++) {
+    if (y >= 48 && abs(x - (POOP_X[i] + 6)) <= 9) {
+      cleanUp();
+      return;
+    }
+  }
+  if (!isNapping() && fabsf(x - toyX) <= 9.0f && fabsf(y - toyY) <= 9.0f) {  // Kick the ball.
+    toySpeedX = x > toyX ? -170.0f : 170.0f;
+    toySpeedY = -230.0f;
+    toyFreeUntil = now + 300;
+  } else if (onPet && isNapping()) {
+    nappingUntil = 0;
+    makeAngry("i was SLEEPING!!");
+  } else if (onPet) {
+    doAction(3);  // Pat it.
+  } else if (y < 12) {
+    currentView = STATS_VIEW;
+  } else if (!isNapping()) {
+    walkGoal = constrain(x - 16, 0, PET_FARTHEST_X);
+  }
+}
+
+void touchScreen(int x, int y, char how, int swipeX, int swipeY) {
+  lastActivityAt = millis();
+  if (ringing) {
+    ringing = NOT_RINGING;
+  } else if (currentView == PET_VIEW && thirsty) {
+    drinkWater();
+  } else if (currentView == PET_VIEW) {
+    touchPet(x, y, how, swipeX, swipeY);
+  } else if (currentView == GAME_VIEW && !gameOver) {
+    touchedX = x;
+    touchedUntil = millis() + 700;
+  } else if (how == 'd') {
+    return;  // Only the game needs to know where your finger is.
+  } else if (currentView == FOCUS_VIEW) {
+    if (how == 'h') {
+      stopFocus();
+    }
+  } else if (currentView == MENU_VIEW && how != 's') {
+    if (abs(x - MENU_CENTER_X) < 12 && abs(y - MENU_CENTER_Y) < 11) {
+      currentView = PET_VIEW;  // The circle in the middle closes the menu.
+      return;
+    }
+    const float right = static_cast<float>(x - MENU_CENTER_X) / SCREEN_WIDTH;
+    const float down = static_cast<float>(y - MENU_CENTER_Y) / SCREEN_HEIGHT;
+    selectedMenuItem = fabsf(right) > fabsf(down) ? (right > 0.0f ? 1 : 3) : (down > 0.0f ? 2 : 0);
+    handleButtonOne(how == 'h' ? HOLD_EVENT : TAP_EVENT);
+  } else if (how != 't') {
+    currentView = PET_VIEW;  // Holding or swiping closes every page.
+  } else if (currentView == SETTINGS_VIEW) {
+    if (y / 9 < SETTING_COUNT) {
+      selectedSetting = y / 9;
+      changeSelectedSetting();
+    } else {
+      currentView = PET_VIEW;
+    }
+  } else if (currentView == BADGES_VIEW && y < 36) {
+    selectedBadge = y < 14 ? (selectedBadge + 1) % BADGE_COUNT : min(x / 16, BADGE_COUNT - 1);
+  } else if ((currentView == LEVEL_VIEW && x >= 88) || currentView == GAME_VIEW) {
+    handleButtonOne(TAP_EVENT);  // The next hat, or play again.
+  } else {
+    handleButtonTwo(TAP_EVENT);
+  }
 }
 
 void runCommand(char *command, bool trusted) {
@@ -3223,6 +3712,29 @@ void runCommand(char *command, bool trusted) {
     }
     return;
   }
+  if (strncmp(command, "focus ", 6) == 0) {
+    if (trusted) {
+      const int minutes = constrain(atoi(command + 6), 0, 180);
+      ringing = NOT_RINGING;
+      if (minutes == 0) {
+        stopFocus();
+      } else {
+        if (screenAsleep) {
+          wakeScreen();
+        }
+        startFocus(minutes);
+      }
+    }
+    return;
+  }
+  if (strncmp(command, "water ", 6) == 0) {
+    if (trusted) {
+      settings.waterMinutes = constrain(atoi(command + 6), 0, 600);
+      lastWaterAt = millis();
+      saveSettings();
+    }
+    return;
+  }
   if (strncmp(command, "bday ", 5) == 0) {
     if (trusted) {
       settings.birthday = constrain(atoi(command + 5), 0, 1231);
@@ -3239,6 +3751,22 @@ void runCommand(char *command, bool trusted) {
   const bool wasAsleep = screenAsleep;
   if (screenAsleep) {
     wakeScreen();
+  }
+  if (strncmp(command, "touch ", 6) == 0) {  // "touch 64 32 tap", or "touch 64 32 swipe 20 -9"
+    char *rest = command + 6;
+    const int x = strtol(rest, &rest, 10);
+    const int y = strtol(rest, &rest, 10);
+    const char how = *rest == ' ' ? rest[1] : '\0';
+    if (trusted && !wasAsleep && strchr("thds", how) && how != '\0') {
+      while (*rest == ' ' || isalpha(static_cast<unsigned char>(*rest))) {
+        rest++;
+      }
+      const int swipeX = strtol(rest, &rest, 10);
+      const int swipeY = strtol(rest, &rest, 10);
+      touchScreen(constrain(x, 0, SCREEN_WIDTH - 1), constrain(y, 0, SCREEN_HEIGHT - 1), how,
+                  constrain(swipeX, -127, 127), constrain(swipeY, -63, 63));
+    }
+    return;
   }
   if (strncmp(command, "press ", 6) == 0) {  // "press 1", or "press 1 hold"
     const ButtonEvent event = strstr(command, "hold") ? HOLD_EVENT : TAP_EVENT;
@@ -3294,8 +3822,12 @@ void runCommand(char *command, bool trusted) {
     return;
   }
 
+  if (thirsty) {  // Whatever you press on the page, it only wants you to drink.
+    drinkWater();
+    return;
+  }
   // Do not interrupt a game, a scene or a flight.
-  if (currentView == GAME_VIEW || currentView == TEACH_VIEW || sceneStartedAt != 0 || tumbling) {
+  if (focusEndsAt != 0 || currentView == GAME_VIEW || currentView == TEACH_VIEW || sceneStartedAt != 0 || tumbling) {
     return;
   }
   const char *const names[] = {"nap", "play", "feed", "pet"};  // Same order as MENU_ITEMS.
@@ -3392,7 +3924,7 @@ void updateOnline() {
       }
       continue;
     }
-    if (!settings.online || ringing || now - lastVisitAt < ONLINE_COOLDOWN_MS ||
+    if (!settings.online || ringing || thirsty || focusEndsAt != 0 || now - lastVisitAt < ONLINE_COOLDOWN_MS ||
         currentView != PET_VIEW || sceneStartedAt != 0 || tumbling ||
         (screenAsleep && putToSleepByHand)) {
       continue;  // Visitors never interrupt the person holding Starbie.
@@ -3533,16 +4065,18 @@ void changeSelectedSetting() {
   saveSettings();
 }
 
+// Button 1 does things. Tap it for the pet menu, and hold it for everything else.
 void handleButtonOne(ButtonEvent event) {
-  if (event == HOLD_EVENT) {
-    if (currentView == PET_VIEW) {
-      startGame();
-    } else if (currentView == MENU_VIEW && selectedMenuItem != -1 && !foodMenu) {
-      startTeaching(selectedMenuItem);
-    }
+  if (currentView == TEACH_VIEW || currentView == FOCUS_VIEW) {
     return;
   }
-  if (currentView == TEACH_VIEW) {
+  if (event == HOLD_EVENT) {
+    if (currentView == PET_VIEW) {
+      openMenu(false);
+      funMenu = true;
+    } else if (currentView == MENU_VIEW && selectedMenuItem != -1 && !foodMenu && !funMenu) {
+      startTeaching(selectedMenuItem);
+    }
     return;
   }
   if (currentView == MENU_VIEW) {
@@ -3560,37 +4094,41 @@ void handleButtonOne(ButtonEvent event) {
     }
   } else if (currentView == SETTINGS_VIEW) {
     changeSelectedSetting();
-  } else {
+  } else if (currentView == PET_VIEW) {
     openMenu(false);
+  } else {
+    currentView = PET_VIEW;
   }
 }
 
+// Button 2 shows things, and always brings you back to Starbie: tap it once more, or
+// hold it on any page.
 void handleButtonTwo(ButtonEvent event) {
-  if (currentView == TEACH_VIEW) {
-    currentView = PET_VIEW;  // Stop teaching.
-    return;
-  }
-  if (event == HOLD_EVENT) {
-    if (currentView == SETTINGS_VIEW) {
-      currentView = PET_VIEW;
-    } else if (currentView != GAME_VIEW) {
-      selectedSetting = 0;
-      currentView = SETTINGS_VIEW;
+  if (currentView == FOCUS_VIEW) {
+    if (event == HOLD_EVENT) {
+      stopFocus();
     }
-    return;
-  }
-  if (currentView == SETTINGS_VIEW) {
+  } else if (event == HOLD_EVENT) {
+    selectedSetting = 0;
+    currentView = currentView == PET_VIEW ? SETTINGS_VIEW : PET_VIEW;
+  } else if (currentView == SETTINGS_VIEW) {
     selectedSetting = (selectedSetting + 1) % SETTING_COUNT;
+  } else if (currentView == PET_VIEW) {
+    currentView = STATS_VIEW;
   } else if (currentView == STATS_VIEW) {
     currentView = LEVEL_VIEW;
-  } else if (currentView == LEVEL_VIEW) {
-    currentView = TOP_VIEW;
-  } else if (currentView == TOP_VIEW) {
-    currentView = BADGES_VIEW;
-  } else if (currentView == BADGES_VIEW || currentView == GAME_VIEW || currentView == MENU_VIEW) {
-    currentView = PET_VIEW;
   } else {
-    currentView = STATS_VIEW;
+    currentView = PET_VIEW;
+  }
+}
+
+// Pages that nobody is looking at any more close by themselves.
+void goHome() {
+  const bool page = currentView == STATS_VIEW || currentView == LEVEL_VIEW || currentView == TOP_VIEW ||
+                    currentView == BADGES_VIEW || currentView == SETTINGS_VIEW ||
+                    currentView == MENU_VIEW || (currentView == GAME_VIEW && gameOver);
+  if (page && buttonOne.stableState == HIGH && buttonTwo.stableState == HIGH && millis() - lastActivityAt >= GO_HOME_MS) {
+    currentView = PET_VIEW;
   }
 }
 
@@ -3617,6 +4155,15 @@ void handleButtons() {
       wakeScreen();
       buttonOne.handled = true;  // The press that wakes Starbie does nothing else.
       buttonTwo.handled = true;
+    }
+    return;
+  }
+
+  if (thirsty && currentView == PET_VIEW) {  // Any button means that you drank something.
+    if ((oneDown && !buttonOne.handled) || (twoDown && !buttonTwo.handled)) {
+      buttonOne.handled = true;
+      buttonTwo.handled = true;
+      drinkWater();
     }
     return;
   }
@@ -3663,17 +4210,22 @@ void drawHeart(int x, int y) {
 void drawSideHearts(uint32_t age, int x, int y) {
   const int leftY = y + 14 - static_cast<int>(age % 900) * 18 / 900;
   const int rightY = y + 14 - static_cast<int>((age + 450) % 900) * 18 / 900;
-  if (x >= 9) {
-    drawHeart(x - 5, leftY);
+  const int belly = 16 * (swollenSize(millis()) - 100) / 100;
+  if (x - belly >= 9) {
+    drawHeart(x - belly - 5, leftY);
   }
-  if (x <= PET_FARTHEST_X - 9) {
-    drawHeart(x + 36, rightY);
+  if (x + belly <= PET_FARTHEST_X - 9) {
+    drawHeart(x + belly + 36, rightY);
   }
 }
 
 void drawSleepZs(uint32_t now, int x, int y) {
   // The Zs float upward, then loop back down while the pet is napping.
   const int rise = static_cast<int>((now / 300UL) % 15UL);
+  if (petStage() == 2) {  // Grown-ups snore loudly.
+    printAt(min(x + 24, SCREEN_WIDTH - 12), y - 10 - rise / 2, (now / 900) % 2 == 0 ? "Z" : "z", 2);
+    return;
+  }
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
   display.setCursor(x + 23, y - 2 - rise);
@@ -3828,12 +4380,17 @@ int currentHat() {
 }
 
 void drawStarbie(int x, int y, int face, bool walking, uint32_t now) {
+  if (stuffed > 0 && wearHat && currentView == PET_VIEW && !ringing) {  // Big in every scene.
+    const int size = swollenSize(now);
+    drawSwollenStarbie(x, PET_GROUND_Y - y, size, size - 5, face, walking, now);
+    return;
+  }
   if (currentView == PET_VIEW && !ringing) {  // The other pages only show its picture.
     lastDrawnPetX = x;
   }
   const int stage = petStage();
   const int hat = currentHat();
-  display.drawBitmap(x, y, stage == 0 ? BABY_SPRITE : hat ? PLAIN_SPRITE : PET_SPRITE,
+  display.drawBitmap(x, y, stage == 0 ? BABY_SPRITE : hat || plainHead ? PLAIN_SPRITE : PET_SPRITE,
                      PET_SPRITE_WIDTH, PET_SPRITE_HEIGHT, SSD1306_WHITE);
   drawPetFace(x, y, face, now);
   drawPetFeet(x, y, walking, now);
@@ -3892,7 +4449,8 @@ void drawFood(int x, int y, int bites) {
 
 // FEED: the food drops in, Starbie eats it bite by bite, then hops for joy.
 void drawEatScene(uint32_t age, uint32_t now) {
-  const int cookieX = petX + 16 + petFacing * 24;
+  const int belly = 16 * (swollenSize(now) - 100) / 100;
+  const int cookieX = petX + 16 + petFacing * (24 + belly);
   const int cookieGroundY = SCREEN_HEIGHT - 8;
 
   if (age < COOKIE_DROP_MS) {
@@ -3917,7 +4475,7 @@ void drawEatScene(uint32_t age, uint32_t now) {
     drawFood(cookieX, cookieGroundY, bite + (bitten ? 1 : 0));
     if (bitten) {  // Crumbs fly up and fall down.
       const int crumbAge = (biteAge - 200) / 40;
-      const int crumbX = petX + 16 + petFacing * (17 + bite * 3);
+      const int crumbX = petX + 16 + petFacing * (17 + belly + bite * 3);
       const int crumbY = cookieGroundY - 6 - crumbAge * 2 + crumbAge * crumbAge / 2;
       display.drawPixel(crumbX + crumbAge, crumbY, SSD1306_WHITE);
       display.drawPixel(crumbX - crumbAge, crumbY - 1, SSD1306_WHITE);
@@ -3931,13 +4489,13 @@ void drawEatScene(uint32_t age, uint32_t now) {
 
   const uint32_t happyAge = eatingAge - static_cast<uint32_t>(COOKIE_BITE_MS) * COOKIE_BITES;
   const int x = petX + petFacing * (COOKIE_BITES - 1) * 3;
-  if (eatenFood == MEDICINE) {  // Bleh!
+  if (eatenFood == MEDICINE || aboutToBlast) {  // Bleh!
     drawStarbie(x + ((now / 80) % 2), PET_GROUND_Y, DIZZY_FACE, false, now);
     return;
   }
   if (eatenFood == CHILLI) {  // It breathes fire until its mouth has cooled down.
     drawStarbie(x + ((now / 60) % 2), PET_GROUND_Y, OPEN_FACE, false, now);
-    const int mouthX = x + 16 + petFacing * 14;
+    const int mouthX = x + 16 + petFacing * (14 + belly);
     for (int i = 0; i < 9; i++) {
       const int flicker = (now / 40 + i * 5) % 5;
       const int flameX = mouthX + petFacing * (i * 5 + flicker);
@@ -3951,6 +4509,10 @@ void drawEatScene(uint32_t age, uint32_t now) {
   }
   const int hop = hopHeight((happyAge % 500) / 500.0f, PET_HOP_HEIGHT);
   drawStarbie(x, PET_GROUND_Y - hop, HAPPY_FACE, false, now);
+  if (petStage() == 2 && stuffed == 0) {  // Grown-ups don't get hearts in their eyes. They burp.
+    printAt(constrain(x + (petFacing > 0 ? 34 : -26), 0, SCREEN_WIDTH - 24), PET_GROUND_Y - 2 - happyAge / 90, "burp");
+    return;
+  }
   drawSideHearts(happyAge, x, PET_GROUND_Y);
 }
 
@@ -4038,14 +4600,71 @@ void drawPatScene(uint32_t age, uint32_t now) {
   const bool stroking = away == 0.0f;
   const float stroke = stroking ? sinf((age - 400) / 160.0f) : 0.0f;
   const int x = constrain(petX + static_cast<int>(stroke * 1.6f), 0, PET_FARTHEST_X);
-  const int y = PET_GROUND_Y + (stroking ? 1 : 0);  // Pressed down a tiny bit.
+  const int bounce = petStage() == 0 && stroking ? hopHeight((age % 400) / 400.0f, 3) : 0;
+  const int y = PET_GROUND_Y + (stroking ? 1 : 0) - bounce;  // Pressed down a tiny bit.
   drawStarbie(x, y, age < 300 ? NORMAL_FACE : HAPPY_FACE, false, now);
   lastDrawnPetX = petX;
   if (age > 400) {
     drawSideHearts(age - 400, x, PET_GROUND_Y);
   }
   drawHand(petX + 15 + static_cast<int>(stroke * 6.0f),
-           PET_GROUND_Y + 3 - static_cast<int>(away * 42.0f));
+           PET_GROUND_Y + 3 + (petStage() == 0 ? 4 : 0) - 32 * (swollenSize(now) - 100) / 100 - static_cast<int>(away * 42.0f));
+}
+
+// A thought bubble with a little film in it. Which ones it gets changes every nap.
+void drawDream(int number, uint32_t now) {
+  const uint32_t nap = nappingUntil / 1000;
+  dream = (nap + number) % DREAM_COUNT;
+  const bool onRight = petX > PET_FARTHEST_X / 2;
+  const int x = onRight ? max(73, petX) : min(55, petX + 32);  // The middle of the bubble
+  const int y = 14;
+  const int headX = petX + 16 + (onRight ? -4 : 4);
+  display.fillRoundRect(x - 27, y - 14, 54, 28, 12, SSD1306_BLACK);
+  display.drawRoundRect(x - 26, y - 13, 52, 26, 11, SSD1306_WHITE);
+  display.fillRect(headX - 3, 27, 7, 4, SSD1306_BLACK);
+  display.drawCircle(headX, 29, 2, SSD1306_WHITE);
+  const int phase = now / 100;
+  if (dream == COOKIE_DREAM) {  // It rains cookies.
+    for (int i = 0; i < 3; i++) {
+      const int fall = (phase + i * 6) % 18;
+      const int cookieX = x - 14 + i * 14;
+      display.fillCircle(cookieX, y - 8 + fall, 3, SSD1306_WHITE);
+      display.drawPixel(cookieX - 1, y - 9 + fall, SSD1306_BLACK);
+      display.drawPixel(cookieX + 1, y - 7 + fall, SSD1306_BLACK);
+    }
+  } else if (dream == STAR_DREAM) {  // It flies past the stars with a cape.
+    for (int i = 0; i < 5; i++) {
+      display.drawPixel(x + 20 - (phase * 2 + i * 9) % 41, y - 9 + i * 4, SSD1306_WHITE);
+    }
+    const int up = static_cast<int>(sinf(now / 300.0f) * 3.0f);
+    display.fillTriangle(x - 14, y - 3 + up, x - 14, y + 4 + up, x - 2, y + up, SSD1306_WHITE);
+    display.fillCircle(x + 3, y + up, 5, SSD1306_WHITE);
+    display.fillRect(x + 4, y - 2 + up, 2, 2, SSD1306_BLACK);
+  } else if (dream == LOVE_DREAM) {
+    drawHeart(x, y - 3 + (phase / 4) % 2);
+    drawHeart(x - 14, y - 6 + (phase / 3) % 3);
+    drawHeart(x + 14, y + 1 - (phase / 3) % 3);
+  } else if (dream == ALIEN_DREAM) {
+    const int side = static_cast<int>(sinf(now / 500.0f) * 6.0f);
+    display.drawCircle(x + side, y - 3, 4, SSD1306_WHITE);
+    display.fillRoundRect(x - 9 + side, y - 2, 19, 5, 2, SSD1306_WHITE);
+    display.drawLine(x - 4 + side, y + 4, x - 7 + side, y + 10, SSD1306_WHITE);
+    display.drawLine(x + 4 + side, y + 4, x + 7 + side, y + 10, SSD1306_WHITE);
+  } else if (dream == OCEAN_DREAM) {
+    const int swim = static_cast<int>(sinf(now / 600.0f) * 7.0f);
+    const int tail = (phase / 2) % 2 * 2;
+    display.fillCircle(x + swim, y, 5, SSD1306_WHITE);
+    display.fillTriangle(x - 4 + swim, y, x - 11 + swim, y - 5 + tail, x - 11 + swim, y + 5 - tail, SSD1306_WHITE);
+    display.fillRect(x + 2 + swim, y - 2, 2, 2, SSD1306_BLACK);
+    display.drawCircle(x + 15, y + 6 - phase % 14, 1, SSD1306_WHITE);
+  } else {
+    printAt(x - 14 + phase % 2, y - 3, "BOOM!");
+    for (int i = 0; i < 8; i++) {  // Sparks fly out of it.
+      const float angle = i * PI / 4.0f + 0.4f;
+      const int far = 7 + phase % 5;
+      display.drawPixel(x + static_cast<int>(cosf(angle) * far * 2.0f), y + static_cast<int>(sinf(angle) * far), SSD1306_WHITE);
+    }
+  }
 }
 
 // NAP: a yawn, then sleeping under a blanket with a moon in the sky.
@@ -4057,14 +4676,24 @@ void drawNapScene(uint32_t now) {
   }
   drawStarbie(petX, PET_GROUND_Y, SLEEPING_FACE, false, now);
 
+  if (petStage() == 0) {  // Babies sleep with a pacifier.
+    const int suck = (now / 350) % 2;
+    display.fillCircle(petX + 16, PET_GROUND_Y + 26 + suck, 3, SSD1306_WHITE);
+    display.drawPixel(petX + 16, PET_GROUND_Y + 26 + suck, SSD1306_BLACK);
+  }
   const int breath = sinf(now / 700.0f) > 0.0f ? 1 : 0;
   const int hidden = max(0, 9 - static_cast<int>((age - NAP_YAWN_MS) / 50));
   const int top = PET_GROUND_Y + 24 - breath + hidden;
-  display.fillRoundRect(petX - 2, top, 36, 14, 3, SSD1306_WHITE);
+  const int wider = 16 * (swollenSize(now) - 100) / 100;
+  display.fillRoundRect(petX - 2 - wider, top, 36 + wider * 2, 14, 3, SSD1306_WHITE);
   for (int dot = 0; dot < 6; dot++) {
     display.fillRect(petX + 2 + dot * 5, top + 3 + (dot % 2) * 2, 2, 2, SSD1306_BLACK);
   }
-  drawSleepZs(now, petX, PET_GROUND_Y);
+  const uint32_t sleeping = age - NAP_YAWN_MS;
+  const bool dreaming = sleeping > 3000 && sleeping % DREAM_MS < DREAM_MS - 2500 && now >= sayUntil;
+  if (!dreaming) {
+    drawSleepZs(now, petX, PET_GROUND_Y);
+  }
 
   if (now >= levelUpEndsAt) {
     const int moonX = petX > PET_FARTHEST_X / 2 ? 14 : SCREEN_WIDTH - 15;
@@ -4077,47 +4706,86 @@ void drawNapScene(uint32_t now) {
       }
     }
   }
+  if (dreaming) {
+    drawDream(sleeping / DREAM_MS, now);
+  }
 }
 
-// Draws Starbie on the empty screen, remembers its pixels and clears it again. Then
-// it can be drawn turned or stretched. Only use it before anything else is drawn.
-uint32_t *takePicture(int face, uint32_t now) {
+// Draws Starbie, remembers its pixels, and puts back what was on that spot. Then it
+// can be drawn turned or stretched.
+uint32_t *takePicture(int face, bool walking, uint32_t now) {
   static uint32_t picture[PET_SPRITE_HEIGHT];
+  const int left = 44;  // A few pixels wider, because a thermometer sticks out.
+  const int width = 42;
+  const int top = 16;
+  uint64_t behind[PET_SPRITE_HEIGHT];
+  for (int y = 0; y < PET_SPRITE_HEIGHT; y++) {
+    behind[y] = 0;
+    for (int x = 0; x < width; x++) {
+      behind[y] |= static_cast<uint64_t>(display.getPixel(left + x, top + y)) << x;
+    }
+  }
+  display.fillRect(left, top, width, PET_SPRITE_HEIGHT, SSD1306_BLACK);
   const int oldX = lastDrawnPetX;
-  wearHat = false;  // It would fall off anyway.
-  drawStarbie(48, 16, face, true, now);
+  wearHat = false;  // The hat is not part of the picture.
+  drawStarbie(48, top, face, walking, now);
   wearHat = true;
   lastDrawnPetX = oldX;
   for (int y = 0; y < PET_SPRITE_HEIGHT; y++) {
     picture[y] = 0;
-    for (int x = 0; x < PET_SPRITE_WIDTH; x++) {
-      if (display.getPixel(48 + x, 16 + y)) {
-        picture[y] |= 1UL << x;
+    for (int x = 0; x < width; x++) {
+      if (x >= 4 && x < 4 + PET_SPRITE_WIDTH && display.getPixel(left + x, top + y)) {
+        picture[y] |= 1UL << (x - 4);
       }
+      display.drawPixel(left + x, top + y, behind[y] >> x & 1 ? SSD1306_WHITE : SSD1306_BLACK);
     }
   }
-  display.clearDisplay();
   return picture;
 }
 
-// Starbie after far too much food. The size is in percent.
-void drawSwollenStarbie(int x, int wide, int high, int face, uint32_t now) {
-  const uint32_t *const picture = takePicture(face, now);
+// How big it is after too much food, in percent.
+int swollenSize(uint32_t now) {
+  if (stuffed == 0) {
+    return 100;
+  }
+  int size = 105 + stuffed * 18;
+  if (sceneStartedAt != 0 && scene == EAT_REACTION && eatenFood != MEDICINE) {
+    const int before = stuffedBefore == 0 ? 100 : 105 + stuffedBefore * 18;
+    const int eaten = constrain(static_cast<int>(now - sceneStartedAt) - COOKIE_DROP_MS, 0, COOKIE_BITES * COOKIE_BITE_MS);
+    size = before + (size - before) * eaten / (COOKIE_BITES * COOKIE_BITE_MS);
+  }
+  return size + static_cast<int>(sinf(now / 200.0f) * 3.0f);
+}
+
+// Starbie after far too much food. "up" lifts it off the ground.
+void drawSwollenStarbie(int x, int up, int wide, int high, int face, bool walking, uint32_t now) {
+  const int hat = currentHat();
+  plainHead = hat != 0;
+  const uint32_t *const picture = takePicture(face, walking, now);
+  plainHead = false;
   const int width = 32 * wide / 100;
   const int height = 32 * high / 100;
   const int left = constrain(x + 16 - width / 2, 0, max(0, SCREEN_WIDTH - width));
+  const int top = SCREEN_HEIGHT - height - up;
   for (int row = 0; row < height; row++) {
     for (int column = 0; column < width; column++) {
       if (picture[row * 32 / height] >> (column * 32 / width) & 1) {
-        display.drawPixel(left + column, SCREEN_HEIGHT - height + row, SSD1306_WHITE);
+        display.drawPixel(left + column, top + row, SSD1306_WHITE);
       }
     }
   }
-  lastDrawnPetX = x;
+  if (hat) {  // The hat stays small, which looks even sillier.
+    const int head = petStage() == 0 ? 12 : 9;
+    drawHat(left + width / 2 - 16, top + head * height / 32 - head, hat, petStage() == 0);
+  }
+  if (currentView == PET_VIEW) {
+    lastDrawnPetX = x;
+  }
 }
 
 void drawTurnedStarbie(int centerX, int centerY, float angle, int face, uint32_t now) {
-  const uint32_t *const picture = takePicture(face, now);
+  const uint32_t *const picture = takePicture(face, true, now);
+  display.clearDisplay();
 
   // Whole-number maths (1024 means 1.0) is much faster on this chip.
   const int cosine = static_cast<int>(cosf(angle) * 1024.0f);
@@ -4174,9 +4842,9 @@ void printAt(int x, int y, const char *text, int size) {
 // BLAST: it swells up, bursts, and leaves some smoke and one level less.
 void drawBlastScene(uint32_t age, uint32_t now) {
   if (age < BLAST_SWELL_MS) {
-    const int size = 125 + age * 75 / BLAST_SWELL_MS;
+    const int size = 105 + 18 * MEALS_TO_BLAST + age * 45 / BLAST_SWELL_MS;
     const int shake = (now / 35) % 2 == 0 ? age / 500 : -static_cast<int>(age / 500);
-    drawSwollenStarbie(petX + shake, size, min(size, 180), (now / 120) % 2 == 0 ? OPEN_FACE : DIZZY_FACE, now);
+    drawSwollenStarbie(petX + shake, 0, size, min(size, 180), (now / 120) % 2 == 0 ? OPEN_FACE : DIZZY_FACE, false, now);
     lastDrawnPetX = petX;
     return;
   }
@@ -4241,9 +4909,8 @@ void drawGhost(uint32_t now) {
 }
 
 void drawPoops(int count, uint32_t now) {
-  const int places[MOST_POOPS] = {8, 108, 58};
   for (int i = 0; i < count; i++) {
-    const int x = places[i];
+    const int x = POOP_X[i];
     const int y = SCREEN_HEIGHT - 10;
     display.fillRoundRect(x - 1, y - 1, 14, 11, 3, SSD1306_BLACK);  // Keeps it apart from Starbie.
     display.fillRoundRect(x, y + 6, 12, 4, 1, SSD1306_WHITE);
@@ -4346,6 +5013,32 @@ void drawButterflyScene(uint32_t age, uint32_t now) {
   display.drawFastVLine(wingX, wingY - 3, 6, SSD1306_WHITE);
 }
 
+void drawGlass(int x, int y, int water) {
+  display.drawLine(x, y, x + 2, y + 14, SSD1306_WHITE);
+  display.drawLine(x + 11, y, x + 9, y + 14, SSD1306_WHITE);
+  display.drawFastHLine(x + 2, y + 14, 8, SSD1306_WHITE);
+  for (int row = 0; row < water; row++) {
+    display.drawFastHLine(x + 2, y + 13 - row, 8, SSD1306_WHITE);
+  }
+}
+
+// WATER: it asks you to drink something, and joins in when you do.
+void drawThirsty(uint32_t now) {
+  drawStarbie(20, PET_GROUND_Y - hopHeight((now % 900) / 450.0f, 5), OPEN_FACE, false, now);
+  printAt(66, 4, "DRINK", 1);
+  printAt(66, 14, "SOME WATER", 1);
+  drawGlass(82, 34 + (now / 400) % 2, 9);
+  printAt(66, 55, "THEN PRESS", 1);
+}
+
+void drawDrinkScene(uint32_t age, uint32_t now) {
+  const bool done = age > 2200;
+  drawStarbie(petX, PET_GROUND_Y - (done ? hopHeight((age - 2200) / 700.0f, 8) : 0),
+              done ? HAPPY_FACE : (age / 200) % 2 == 0 ? OPEN_FACE : CHEWING_FACE, false, now);
+  lastDrawnPetX = petX;
+  drawGlass(petFacing > 0 ? petX + 34 : petX - 14, 47, max(0, 10 - static_cast<int>(age / 220)));
+}
+
 // GIFT: something nice comes down on a parachute.
 void drawGiftScene(uint32_t age, uint32_t now) {
   const int x = petX + 16 + petFacing * 29;
@@ -4413,13 +5106,20 @@ void drawWalkingPet(uint32_t now) {
     face = SICK_FACE;
   } else if (pet.fullness <= 25 || pet.energy <= 25 || pet.joy <= 25) {
     face = SAD_FACE;
+  } else if (life.temper == GRUMPY_DAY) {
+    face = ANGRY_FACE;
+  } else if (life.temper == CHEERFUL_DAY) {
+    face = HAPPY_FACE;
+    hop = max(hop, hopHeight((now % 6000) / 400.0f, 7));
   } else if (isNight() && now % 14000 < 1500) {
     face = YAWNING_FACE;
   }
-  if (stuffed > 0 && !dizzy && !angry) {  // Every meal too many makes it rounder.
-    const int size = 105 + stuffed * 18;
-    drawSwollenStarbie(x, size + static_cast<int>(sinf(now / 200.0f) * 3.0f), size - 5, OPEN_FACE, now);
-    return;
+  if (stuffed > 0 && face != ANGRY_FACE && face != DIZZY_FACE) {
+    face = OPEN_FACE;
+  }
+  // Everybody walks in their own way: babies toddle, and grown-ups glide.
+  if (walking && petStage() == 0) {
+    hop = max(hop, (now / 160) % 2 == 0 ? 2 : 0);
   }
   drawStarbie(x, PET_GROUND_Y - hop, face, walking, now);
 
@@ -4434,10 +5134,9 @@ void drawWalkingPet(uint32_t now) {
     const int size = 1 + puff / 4;
     display.drawCircle(x - 1 - puff / 2, PET_GROUND_Y + 8 - puff, size, SSD1306_WHITE);
     display.drawCircle(x + 32 + puff / 2, PET_GROUND_Y + 8 - puff, size, SSD1306_WHITE);
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
-    display.setCursor(2, 2);
-    display.print("HMPH!!");
+    if (now >= sayUntil) {
+      printAt(2, 2, "HMPH!!");
+    }
   } else if ((now / 250) % 2 == 0) {
     drawSparkle(x - 4, PET_GROUND_Y + 18);
   }
@@ -4495,8 +5194,10 @@ void drawClockAndWeather() {
   if (localClock(&parts)) {
     char text[8];
     snprintf(text, sizeof(text), "%02d:%02d", parts.tm_hour, parts.tm_min);
-    display.setCursor(isNapping() ? 49 : 97, 2);
-    display.print(text);
+    if (!isNapping()) {  // The sky is for the dreams then.
+      display.setCursor(97, 2);
+      display.print(text);
+    }
   }
   if (outsideSky != SKY_UNKNOWN && !isNapping()) {
     char text[8];
@@ -4566,6 +5267,10 @@ void drawPet() {
     drawTumble(now);
     return;
   }
+  if (thirsty) {
+    drawThirsty(now);
+    return;
+  }
   if (isNapping()) {
     drawNapScene(now);
   } else if (inScene && scene == EAT_REACTION) {
@@ -4580,6 +5285,8 @@ void drawPet() {
     drawUfoScene(sceneAge, now);
   } else if (inScene && scene == BUTTERFLY_REACTION) {
     drawButterflyScene(sceneAge, now);
+  } else if (inScene && scene == DRINK_REACTION) {
+    drawDrinkScene(sceneAge, now);
   } else if (inScene && scene == GIFT_REACTION) {
     drawGiftScene(sceneAge, now);
   } else if (inScene) {
@@ -4622,6 +5329,8 @@ void drawPet() {
     mood = "sleepy...";
   } else if (pet.joy <= 25) {
     mood = "bored...";
+  } else if (life.temper == GRUMPY_DAY) {
+    mood = "grumpy";
   }
   if (now < levelUpEndsAt) {
     display.setTextSize(2);
@@ -4669,7 +5378,7 @@ void drawRinging() {
   display.setTextColor(SSD1306_WHITE);
   display.setTextSize(2);
   display.setCursor(ringing == ALARM_RINGING ? 16 : 10, 1);
-  display.print(ringing == ALARM_RINGING ? "WAKE UP!" : "TIME'S UP");
+  display.print(ringing == ALARM_RINGING ? "WAKE UP!" : ringing == TIMER_RINGING ? "TIME'S UP" : "WELL DONE");
   const int hop = hopHeight((now % 420) / 420.0f, 10);
   drawStarbie(48, PET_GROUND_Y - hop, OPEN_FACE, false, now);
   display.setTextSize(1);
@@ -4681,6 +5390,49 @@ void drawRinging() {
   drawHeart(114, 44 - hop / 2);
   if ((now / 500) % 2 == 0) {
     display.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SSD1306_INVERSE);
+  }
+}
+
+// FOCUS: Starbie reads a book with its glasses on, and watches you.
+void drawFocus() {
+  const uint32_t now = millis();
+  const bool mad = now < focusMadUntil;
+  display.clearDisplay();
+  petFacing = 1;
+  const bool turning = now % 7000 < 300;
+  drawStarbie(6 + (mad ? (now / 50) % 2 : 0), PET_GROUND_Y - 1, mad ? ANGRY_FACE : NORMAL_FACE, false, now);
+  if (!mad) {
+    const bool baby = petStage() == 0;
+    const int eyesX = 6 + 15 + (baby ? 1 : 2);
+    const int eyesY = PET_GROUND_Y - 1 + (baby ? 21 : 18);
+    const int apart = baby ? 4 : 5;
+    display.drawRoundRect(eyesX - apart - 4, eyesY - 4, 9, 9, 3, SSD1306_WHITE);
+    display.drawRoundRect(eyesX + apart - 4, eyesY - 4, 9, 9, 3, SSD1306_WHITE);
+    display.fillRect(39, 51, 23, 12, SSD1306_BLACK);  // the book
+    display.drawRoundRect(39, 52, 11, 10, 2, SSD1306_WHITE);
+    display.drawRoundRect(50, 52, 11, 10, 2, SSD1306_WHITE);
+    for (int line = 0; line < 3; line++) {
+      display.drawFastHLine(42, 54 + line * 2, 6, SSD1306_WHITE);
+      display.drawFastHLine(53, 54 + line * 2, 6, SSD1306_WHITE);
+    }
+    if (turning) {
+      display.drawLine(50, 53, 54, 47, SSD1306_WHITE);
+    }
+  }
+  const int left = focusSecondsLeft();
+  char text[24];
+  snprintf(text, sizeof(text), "%02d:%02d", left / 60, left % 60);
+  printAt(left >= 6000 ? 54 : 60, 5, text, 2);
+  display.drawRect(60, 25, 60, 5, SSD1306_WHITE);
+  display.fillRect(61, 26, 58 - 58 * (left / 10) / max(1, static_cast<int>(focusLength / 10000)), 3, SSD1306_WHITE);
+  if (mad) {
+    printAt(54, 38, "PUT ME DOWN!");
+    printAt(54, 49, "GO STUDY!");
+  } else if ((now / 6000) % 3 == 0) {
+    printAt(66, 38, "HOLD 2:");
+    printAt(66, 48, "STOP");
+  } else {
+    printAt(66, 38, focusPickups == 0 ? "+15 XP" : "+10 XP");
   }
 }
 
@@ -4704,7 +5456,7 @@ void drawUpdate() {
 }
 
 void drawMenuItem(int item) {
-  const int boxWidth = 39;
+  const int boxWidth = 41;
   const int boxHeight = 12;
   const int boxX = MENU_ITEM_X[item] - boxWidth / 2;
   const int boxY = MENU_ITEM_Y[item] - boxHeight / 2;
@@ -4720,7 +5472,10 @@ void drawMenuItem(int item) {
 
   display.setTextSize(1);
   const char *label = MENU_ITEMS[item].label;
-  if (foodMenu) {
+  if (funMenu) {
+    const char *const fun[] = {"FOCUS", "STARS", "BADGES", "TOP 5"};
+    label = fun[item];
+  } else if (foodMenu) {
     label = FOODS[item == CAKE && life.sick ? static_cast<int>(MEDICINE) : item].label;
   } else if (item == 3 && life.poops > 0) {
     label = "CLEAN";
@@ -4994,6 +5749,8 @@ void drawCurrentView() {
     drawRinging();
   } else if (currentView == TOP_VIEW) {
     drawTopScores();
+  } else if (currentView == FOCUS_VIEW) {
+    drawFocus();
   } else if (currentView == BADGES_VIEW) {
     drawBadges();
   } else if (currentView == MENU_VIEW) {
@@ -5074,8 +5831,11 @@ void setup() {
 void forgetTimers() {
   const uint32_t now = millis();
   petHopStartedAt = nappingUntil = sceneStartedAt = landingStartedAt = 0;
-  ghostUntil = poopAt = nextEventAt = 0;
+  ghostUntil = poopAt = nextEventAt = focusMadUntil = 0;
+  lastWaterAt = thirstySince = now;
   stuffedAt = lastLifeMinuteAt = now;
+  lastRantAt = wokeUpAt = stillSince = firstPokeAt = firstShakeAt = now;
+  touchedUntil = lastShakeAt = 0;
   dizzyUntil = angryUntil = levelUpEndsAt = sayUntil = toyFreeUntil = 0;
   teachEndsAt = teachEndsAt != 0 ? now + 1000 : 0;
   pauseStartsAt = now + 6000;
@@ -5117,6 +5877,7 @@ void loop() {
   handleButtons();
   updateRemote();
   updateNeeds();
+  goHome();
   updateScreenSleep();
   updateRgbLed();
 

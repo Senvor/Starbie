@@ -56,7 +56,7 @@ html:not(.linked) .needs,.linked .before{display:none}
 .before dl{display:grid;grid-template-columns:1fr 1fr;gap:22px clamp(20px,4vw,48px);margin:14px 0 0}.before dt{font-weight:700}.before dd{margin:2px 0 0;color:var(--dim)}
 #teachStatus{margin-top:14px}.good{color:var(--silk)!important}.good::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#38e05a;margin-right:9px}
 .teach{display:flex;flex-wrap:wrap;gap:12px}
-canvas{display:block;width:100%;image-rendering:pixelated;background:#000;border-radius:3px}
+canvas{cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;display:block;width:100%;image-rendering:pixelated;background:#000;border-radius:3px}
 .under{display:flex;align-items:center;gap:12px;margin:16px 0 22px;min-height:32px}
 .led{width:20px;height:20px;border-radius:50%;background:var(--led);box-shadow:0 0 22px 5px color-mix(in srgb,var(--led) 55%,transparent);flex:none;transition:background .4s,box-shadow .4s}
 .mood{font-size:1.35rem}
@@ -132,7 +132,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 .news{list-style:none;padding:0;margin:0;display:grid;gap:8px}.newshead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.newshead h2{margin:0}.newshead .plain{border-color:var(--silk)}.newshead .plain:hover{background:var(--raised)}
 .news.all{max-height:420px;overflow:auto;padding-right:6px}.news time{white-space:nowrap}.news li{background:var(--raised);border-radius:8px;padding:8px 14px;display:flex;justify-content:space-between;gap:12px}.news time{color:var(--dim)}
 .below{display:grid;gap:34px;margin-top:30px}.below section{margin:0}.arcade ol{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:2px}.arcade li{display:grid;grid-template-columns:1.4em 1fr auto;font-size:1.05rem;padding:5px 0;border-bottom:2px solid var(--line)}.arcade li b{font-variant-numeric:tabular-nums}.arcade .empty{display:block;border:0;color:var(--dim)}
-.arcade .plain{border-color:var(--silk)}.arcade #startGame{background:#221b05;color:#fff;font-weight:700;width:100%}.arcade input{background:#fff6d6;border-color:var(--silk);text-transform:uppercase}.arcade form{margin-bottom:14px}.arcade form[hidden]{display:none}#gameNote{margin:10px 0 0;color:var(--dim)}.gaming #screen{touch-action:none;cursor:none}
+.touch #screen{touch-action:none}.arcade .plain{border-color:var(--silk)}.arcade #startGame{background:#221b05;color:#fff;font-weight:700;width:100%}.arcade input{background:#fff6d6;border-color:var(--silk);text-transform:uppercase}.arcade form{margin-bottom:14px}.arcade form[hidden]{display:none}#gameNote{margin:10px 0 0;color:var(--dim)}.gaming #screen{touch-action:none;cursor:none}
 .visit footer{margin-top:48px;color:var(--dim);font-size:.95rem}.visit footer p{margin:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -159,7 +159,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
   <div class="stats">
     <div class="join owner" id="join"><h2>Got a Starbie?</h2><p>Connect it, and this page shows its real screen.</p>
       <button class="plain main" id="bluetooth">Connect by Bluetooth</button><button class="plain" id="usb">Connect by USB</button></div>
-    <div class="press owner" id="press" hidden><button class="cap" type="button" data-press="1"><span>Button 1</span></button><button class="cap" type="button" data-press="2"><span>Button 2</span></button><p>These press the real buttons. Hold them for the second action.</p></div>
+    <div class="press owner" id="press" hidden><button class="cap" type="button" data-press="1"><span>Button 1</span></button><button class="cap" type="button" data-press="2"><span>Button 2</span></button><p>These press the real buttons. Hold them for the second action.</p><p id="touchHint" hidden>The screen works like a touchscreen too. Tap Starbie to pet it, hold it for the menu, swipe it to throw it, or tap anywhere to send it there.</p></div>
     <div class="stat"><b>Joy</b><div class="bar"><span id="joyBar"></span></div><output id="joy"></output></div>
     <div class="stat"><b>Energy</b><div class="bar"><span id="energyBar"></span></div><output id="energy"></output></div>
     <div class="stat"><b>Full</b><div class="bar"><span id="fullBar"></span></div><output id="full"></output></div>
@@ -195,7 +195,8 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <div><dt>Let anyone play</dt><dd>Share a link, and friends anywhere can feed and pet your real Starbie.</dd></div>
     <div><dt>Hats and badges</dt><dd>It grows up and gets new hats. There are 8 badges to find, and one of them is explosive.</dd></div>
     <div><dt>Alarm and timer</dt><dd>It jumps and flashes until you press a button or shake it.</dd></div>
-    <div><dt>Buttons and settings</dt><dd>Press its two buttons from here, and change its brightness and sleep time.</dd></div>
+    <div><dt>Focus and water</dt><dd>It studies with you, gets mad if you pick it up, and reminds you to drink.</dd></div>
+    <div><dt>Buttons and settings</dt><dd>Touch its screen from here, press its buttons, and change its settings.</dd></div>
   </dl>
 </section>
 
@@ -221,8 +222,19 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 <details class="fold owner needs"><summary><h2>Badges</h2></summary><div class="wifi">
   <div>
   <p id="badgeCount"></p>
-  <p>On Starbie, they're the last page behind Button 2.</p></div>
+  <p>On Starbie, hold Button 1 and tilt down to see them.</p></div>
   <ul class="badges" id="badges"></ul>
+</div></details>
+
+<details class="fold owner needs"><summary><h2>Focus and water</h2></summary><div class="wifi">
+  <div>
+  <p>Starbie puts its glasses on and studies with you. You get 10 XP at the end, and 5 more if you never picked it up. Visitors can't disturb you.</p>
+  <p>It can also remind you to drink water between 8:00 and 22:00. Press a button once you did. Without this page: hold Button 1 and tilt up to focus for 25 minutes.</p></div>
+  <div>
+    <form class="time" id="focus"><label for="focusMinutes">Focus, in minutes</label><div class="pair"><input id="focusMinutes" type="number" min="1" max="180" value="25" required><button class="plain main">Start</button><button class="plain" id="focusOff" type="button" hidden>Stop</button></div><p class="level" id="focusStatus" role="status"></p></form>
+    <label>Remind me to drink water<select id="water"><option value="0">Never</option><option value="30">Every 30 minutes</option><option value="45">Every 45 minutes</option><option value="60">Every hour</option><option value="90">Every 90 minutes</option><option value="120">Every 2 hours</option></select></label>
+    <p class="level" id="waterStatus" role="status"></p>
+  </div>
 </div></details>
 
 <details class="fold owner needs"><summary><h2>Alarm and timer</h2></summary><div class="wifi">
@@ -288,7 +300,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
 'use strict';
 const $ = id => document.getElementById(id);
 const SERVICE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00001';
-const MOODS = ['happy', 'hungry', 'sleepy', 'bored', 'angry', 'asleep', 'busy', 'flying', 'dizzy', 'ringing', 'sick', 'exploding', 'ghost'];
+const MOODS = ['happy', 'hungry', 'sleepy', 'bored', 'angry', 'asleep', 'busy', 'flying', 'dizzy', 'ringing', 'sick', 'exploding', 'ghost', 'studying', 'thirsty', 'grumpy', 'cheerful'];
 const COMMAND = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00002';
 const ONLINE_SERVER = query.get('server') === 'test' && location.hostname === 'localhost' ? 'ws://localhost:8885' : 'wss://broker.hivemq.com:8884/mqtt';
 const STATE = '5ba7b1e0-7c1d-4e55-9a3c-57a2b1e00003';
@@ -318,7 +330,9 @@ const heart = (x, y) => { px(x - 2, y, 2, 2); px(x + 1, y, 2, 2); px(x - 3, y + 
 
 let pet = {life: 0, stage: 1, hat: 0, joy: 70, energy: 75, full: 65, level: 1, xp: 0, xpMax: 25, best: 0, mood: 'happy', light: 1, net: 0, sky: 0, temp: 0, city: ''};
 const real = {image: ctx.createImageData(128, 64), at: 0, off: false};  // What the board's own screen shows.
-const practice = {ghost: 0, stuffed: 0, poopAt: 0};
+const practice = {ghost: 0, stuffed: 0, before: 0, fedAt: 0, poopAt: 0};
+const touch = {at: -999, x: 0, y: 0, down: null, timer: 0, sent: 0};  // Your finger on the screen.
+function drawTouch(t) { const age = t - touch.at; if (age > 260 || age < -50) return; ctx.beginPath(); ctx.arc(touch.x + .5, touch.y + .5, 2 + Math.max(0, age) / 40, 0, 7); ctx.strokeStyle = '#ffc928'; ctx.stroke(); }
 let link = null, act = '', actAt = 0, x = 48, dir = 1, last = 0, bubble = '', bubbleEnd = 0;
 let fly = {x: 64, y: 40, vx: 0, vy: 0, a: 0, s: 0};
 const LENGTH = {feed: 4100, play: 4700, pet: 3200, nap: 9000, shake: 2600, dizzy: 1600, clean: 1800, blast: 5000};
@@ -341,7 +355,17 @@ function face(bx, by, kind, t) {
   else if (kind === 'sad' || kind === 'angry') { px(cx - 1, cy + 5); px(cx, cy + 4); px(cx + 1, cy + 5); }
   else { px(cx - 2, cy + 3); px(cx - 1, cy + 4); px(cx, cy + 3); px(cx + 1, cy + 4); px(cx + 2, cy + 3); }
 }
+// How big it is after too much food. It grows with every bite.
+function swollen() {
+  if (link || !practice.stuffed) return 1;
+  const size = n => n ? 1.05 + n * .18 : 1, eaten = act === 'feed' ? clamp((performance.now() - actAt - 700) / 2400, 0, 1) : 1;
+  return size(practice.before) + (size(practice.stuffed) - size(practice.before)) * eaten;
+}
 function body(bx, by, kind, t, walking) {
+  const size = act === 'shake' ? 1 : swollen(); if (size === 1) return drawBody(bx, by, kind, t, walking);
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(bx) + 16, Math.round(by) + 32); ctx.scale(size, size); drawBody(-16, -32, act !== 'feed' && kind === 'normal' ? 'open' : kind, t, walking); ctx.restore();
+}
+function drawBody(bx, by, kind, t, walking) {
   bx = Math.round(bx); by = Math.round(by);
   const hat = kind === 'dizzy' ? 0 : pet.hat, baby = pet.stage === 0;
   ctx.drawImage(baby ? babySprite : hat ? plainSprite : sprite, bx, by); face(bx, by, kind, t);
@@ -423,13 +447,13 @@ function draw(t) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 128, 64);
   if (game.on) { drawGame(t); return requestAnimationFrame(draw); }
   let age = t - actAt;
-  if (act && age > LENGTH[act]) { if (act === 'feed') x = clamp(x + dir * 9, 0, 96); if (act === 'shake') { x = clamp(fly.x - 16, 0, 96); start('dizzy'); } else act = ''; age = t - actAt; }
+  if (act && age > LENGTH[act]) { if (act === 'feed') x = clamp(x + dir * 9, 0, 96); if (act === 'shake') { x = clamp(fly.x - 16, 0, 96); start('dizzy'); } else if (act === 'feed' && !link && practice.stuffed >= 3) { practice.stuffed = practice.before = 0; practice.ghost = performance.now() + 25000; pet.full = 30; start('blast'); show(); } else act = ''; age = t - actAt; }
   const life = pet.life || 0, ghost = link ? life >> 4 & 1 : performance.now() < practice.ghost;
   if (act === 'blast') drawBlast(age, t);
   else if (ghost) { x += dir * dt * 8; if (x < 0 || x > 96) { dir = -dir; x = clamp(x, 0, 96); } drawGhost(t); }
   else if (act === 'clean') drawBroom(age, t);
   else if (act === 'feed') {
-    const cookie = x + 16 + dir * 24, bite = Math.floor((age - 700) / 600), into = (age - 700) % 600;
+    const cookie = x + 16 + dir * (24 + 16 * (swollen() - 1)), bite = Math.floor((age - 700) / 600), into = (age - 700) % 600;
     const eaten = age < 700 ? 0 : clamp(bite + (into > 200 ? 1 : 0), 0, 4);
     if (eaten < 4) {
       const y = age < 450 ? -8 + (age / 450) ** 2 * 64 : 56 - hop((age - 450) / 250, 6);
@@ -466,18 +490,20 @@ function draw(t) {
     fly.x = clamp(fly.x, 14, 113); fly.y = clamp(fly.y, 14, 49);
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(Math.round(fly.x), Math.round(fly.y)); ctx.rotate(fly.a); body(-16, -16, 'dizzy', t, true); ctx.restore();
   } else {
-    const angry = link && pet.mood === 'angry', dizzy = act === 'dizzy', pause = !angry && t % 9000 > 7000;
-    if (!pause && !dizzy) { x += dir * dt * (angry ? 40 : 14); if (x < 0 || x > 96) { dir = -dir; x = clamp(x, 0, 96); } }
+    const angry = link && (pet.mood === 'angry' || pet.mood === 'grumpy'), glad = link && pet.mood === 'cheerful', reading = link && pet.mood === 'studying', dizzy = act === 'dizzy', pause = reading || pet.mood !== 'angry' && t % 9000 > 7000;
+    if (!pause && !dizzy) { x += dir * dt * (pet.mood === 'angry' ? 40 : 14); if (x < 0 || x > 96) { dir = -dir; x = clamp(x, 0, 96); } }
     const low = Math.min(pet.joy, pet.energy, pet.full) <= 25;
-    body(dizzy ? x + Math.sin(t / 130) * 2 : x, 32, dizzy ? 'dizzy' : angry ? 'angry' : life >> 2 & 1 ? 'sick' : low ? 'sad' : 'normal', t, !pause && !dizzy);
+    body(dizzy ? x + Math.sin(t / 130) * 2 : x, 32, dizzy ? 'dizzy' : angry ? 'angry' : life >> 2 & 1 ? 'sick' : low ? 'sad' : glad ? 'happy' : 'normal', t, !pause && !dizzy);
+    if (reading) { const b = Math.round(x) + 33; px(b, 51, 23, 12, '#000'); px(b + 1, 52, 21, 10); for (let i = 0; i < 3; i++) { px(b + 3, 54 + i * 2, 7, 1, '#000'); px(b + 13, 54 + i * 2, 7, 1, '#000'); } px(b + 11, 52, 1, 10, '#000'); }
   }
   if (act !== 'play') draw.from = 0;
   if (!['blast', 'clean', 'play', 'shake'].includes(act)) drawPoops(life & 3, t);
-  if (link && Date.now() - real.at < (link.kind === 'online' ? 9000 : 2500)) { ctx.putImageData(real.image, 0, 0); return requestAnimationFrame(draw); }
+  if (link && Date.now() - real.at < (link.kind === 'online' ? 9000 : 2500)) { ctx.putImageData(real.image, 0, 0); drawTouch(t); return requestAnimationFrame(draw); }
   if (t < bubbleEnd && bubble) {
     const w = bubble.length * 6 + 7, bx = Math.round(clamp(x + 16 - w / 2, 0, 128 - w));
     px(bx, 0, w, 13); px(bx + 1, 1, w - 2, 11, '#000'); px(clamp(x + 16, bx + 3, bx + w - 6), 12, 3, 3); letters(bubble, bx + 4, 3);
   }
+  drawTouch(t);
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
@@ -492,7 +518,7 @@ function show() {
   $('level').textContent = `Level ${pet.level}, ${pet.xp} of ${pet.xpMax} XP. Best star catch: ${pet.best}.${pet.badges === undefined ? '' : ` Badges: ${BADGES.filter((b, i) => pet.badges >> i & 1).length} of ${BADGES.length}.`}`;
   let mood = pet.mood; if (!link) mood = act === 'blast' ? 'exploding' : performance.now() < practice.ghost ? 'ghost' : act === 'nap' ? 'asleep' : pet.full <= 25 ? 'hungry' : pet.energy <= 25 ? 'sleepy' : pet.joy <= 25 ? 'bored' : 'happy';
   $('mood').textContent = mood;
-  const colour = {happy: '#38e05a', hungry: '#ffc928', sleepy: '#4a7dff', bored: '#ff4b3e', angry: '#ff2a1c', asleep: '#7a4bd8', busy: '#ff8a3c', flying: '#ff5fc4', dizzy: '#38e05a', ringing: '#ffc928', sick: '#a8c545', exploding: '#ff2a1c', ghost: '#e8ece9'}[mood] || '#38e05a';
+  const colour = {happy: '#38e05a', hungry: '#ffc928', sleepy: '#4a7dff', bored: '#ff4b3e', angry: '#ff2a1c', asleep: '#7a4bd8', busy: '#ff8a3c', flying: '#ff5fc4', dizzy: '#38e05a', ringing: '#ffc928', sick: '#a8c545', exploding: '#ff2a1c', ghost: '#e8ece9', studying: '#1fb8a6', thirsty: '#3aa0ff', grumpy: '#ff7a3c', cheerful: '#ffd84a'}[mood] || '#38e05a';
   document.documentElement.style.setProperty('--led', link && !pet.light ? '#3a413b' : colour);
   showOwner();
   if (link && link.setup && link.seen) $('wifiStatus').textContent = pet.net === 2 ? (pet.sky ? `Working. ${pet.city}: ${pet.temp}°C and ${SKY[pet.sky]}.` : 'Working. Add a city to see the weather too.') : NET[pet.net] || '';
@@ -540,6 +566,7 @@ let hatAt = 0, newest = '';
 if (!petId) fetch('install/files.json?t=' + Date.now()).then(answer => answer.json()).then(info => { if (info.wifiSize && /^\d+\.\d+\.\d+$/.test(info.version)) { newest = info.version; show(); } }).catch(() => {});
 const isNewer = (a, b) => { const x = a.split('.'), y = b.split('.'); for (let i = 0; i < 3; i++) if (+x[i] !== +y[i]) return +x[i] > +y[i]; return false; };
 const clock = minutes => String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+let waterAt = 0;  // Your own choice stays until Starbie has it too.
 function showNew(own, known) {
   const knowsLife = pet.badges !== undefined; $('foods').hidden = !(own && knowsLife); for (const key of document.querySelectorAll('[data-do=clean]')) key.disabled = !!link && !knowsLife;
   badgeItems.forEach((item, i) => item.classList.toggle('got', !!(pet.badges >> i & 1))); $('badgeCount').textContent = !own ? '' : knowsLife ? `You have ${badgeItems.filter(item => item.className).length} of ${BADGES.length}.` : 'Your Starbie needs the newest code for this. Use "Install on a board" at the top.';
@@ -550,6 +577,11 @@ function showNew(own, known) {
   $('timer').querySelector('.main').disabled = !mayChange; $('clearTop').hidden = !(mayChange && pet.online);
   const set = mayChange && pet.alarm >= 0; $('alarmOff').hidden = !set; if (set && document.activeElement !== $('alarmTime') && !alarmTouched) $('alarmTime').value = clock(pet.alarm);
   $('alarmStatus').textContent = !own ? '' : !can ? old : !set ? '' : pet.net === 2 || pet.net === 4 ? `Rings every day at ${clock(pet.alarm)}.` : 'It needs Wi-Fi to know the time. Set that up below.';
+  const mayFocus = mayChange && pet.focus !== undefined; for (const id of ['focusMinutes', 'focusOff', 'water']) $(id).disabled = !mayFocus;
+  $('focus').querySelector('.main').disabled = !mayFocus; $('focusOff').hidden = !(mayFocus && pet.focus); $('touchHint').hidden = !mayFocus; document.documentElement.classList.toggle('touch', !!mayFocus);
+  $('focusStatus').textContent = mayFocus && pet.focus ? `${Math.floor(pet.focus / 60)}:${String(pet.focus % 60).padStart(2, '0')} left` : known && !mayFocus ? old : '';
+  if (mayFocus && Date.now() - waterAt > 2500 && document.activeElement !== $('water')) $('water').value = pet.water;
+  $('waterStatus').textContent = mayFocus && pet.water ? `Glasses today: ${pet.glasses}` : '';
   $('timerOff').hidden = !(mayChange && pet.timer); $('timerStatus').textContent = can && pet.timer ? `${Math.floor(pet.timer / 60)}:${String(pet.timer % 60).padStart(2, '0')} left` : '';
   if (mayChange && Date.now() - birthdayAt > 2500 && ![$('month'), $('day')].includes(document.activeElement)) { $('month').value = Math.floor(pet.bday / 100); $('day').value = pet.bday % 100 || 1; }
   $('day').hidden = $('month').value === '0';
@@ -564,6 +596,9 @@ $('alarmTime').oninput = () => { alarmTouched = true; };
 $('alarm').onsubmit = e => { e.preventDefault(); const [h, m] = $('alarmTime').value.split(':').map(Number); if (!(h >= 0)) return; alarmTouched = false; pet.alarm = h * 60 + m; setUp('alarm ' + pet.alarm); show(); };
 $('alarmOff').onclick = () => { pet.alarm = -1; alarmTouched = false; setUp('alarm -1'); show(); };
 $('timer').onsubmit = e => { e.preventDefault(); const minutes = Math.round(+$('timerMinutes').value); if (minutes > 0) { pet.timer = minutes * 60; setUp('timer ' + minutes); show(); } };
+$('focus').onsubmit = e => { e.preventDefault(); const minutes = clamp(Math.round(+$('focusMinutes').value), 0, 180); if (minutes > 0) { pet.focus = minutes * 60; setUp('focus ' + minutes); show(); } };
+$('focusOff').onclick = () => { pet.focus = 0; setUp('focus 0'); show(); };
+$('water').onchange = e => { waterAt = Date.now(); pet.water = +e.target.value; setUp('water ' + pet.water); show(); };
 $('timerOff').onclick = () => { pet.timer = 0; setUp('timer 0'); show(); };
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 $('month').append(new Option('Not set', 0), ...DAYS.map((n, i) => new Option(new Date(2024, i, 1).toLocaleDateString('en', {month: 'long'}), i + 1))); $('day').append(...Array.from({length: 31}, (_, i) => new Option(i + 1, i + 1)));
@@ -596,7 +631,7 @@ const encode = text => new TextEncoder().encode(text);
 function gotState(text) { try { const s = JSON.parse(text); if (typeof s.joy === 'number') { pet = {...pet, ...s}; if (link) link.seen = Date.now(); show(); } else if (link) link.problem = 'Empty status: ' + text.slice(0, 30); } catch (e) { if (link) link.problem = `Broken status, ${text.length} letters, ends with ${text.slice(-12)}`; /* half a message: the next one is complete */ } }
 function linked(newLink) {
   if (link) clearInterval(link.timer);
-  link = newLink; link.seen = 0; real.at = 0; pet.screen = 0; delete pet.moves; delete pet.sleep; delete pet.ver; pet.teaching = 0; visitorMode(false); $('join').hidden = true; $('disconnect').hidden = false; document.documentElement.classList.add('linked');
+  link = newLink; link.seen = 0; real.at = 0; pet.screen = 0; delete pet.moves; delete pet.sleep; delete pet.ver; delete pet.focus; pet.teaching = 0; visitorMode(false); $('join').hidden = true; $('disconnect').hidden = false; document.documentElement.classList.add('linked');
   $('status').textContent = link.kind === 'usb' ? 'Connected by USB' : 'Connected by Bluetooth';
   $('wifiFields').disabled = !link.setup; if (!link.setup) $('wifiStatus').textContent = 'Your Starbie needs the newest code to do this over Bluetooth. Use USB, or "Install on a board" at the top.';
   const mine = link; link.timer = setInterval(() => mine.poll().catch(e => { mine.problem = e.message; }), 1000);
@@ -607,7 +642,7 @@ function linked(newLink) {
   setTimeout(check, 6000);
 }
 function unlinked(message) {
-  if (!link) return; if (link.updating) message = UPDATING; clearInterval(link.timer); link = null; delete pet.ver; $('offer').hidden = true; $('join').hidden = false; $('press').hidden = true; $('disconnect').hidden = true; document.documentElement.classList.remove('linked');
+  if (!link) return; if (link.updating) message = UPDATING; clearInterval(link.timer); link = null; delete pet.ver; delete pet.focus; $('offer').hidden = true; $('join').hidden = false; $('press').hidden = true; $('disconnect').hidden = true; document.documentElement.classList.remove('linked');
   $('wifiFields').disabled = true; $('wifiStatus').textContent = 'Connect by Bluetooth or USB to set this up.'; $('status').textContent = message;
   if (online.live) meetOnline();
 }
@@ -809,7 +844,7 @@ $('disconnect').onclick = async () => { const old = link; if (!old) return; unli
 
 const EFFECT = {feed: [3, 2, 18], play: [12, -9, -5], pet: [7, 0, 0], nap: [1, 18, -4], shake: [5, -2, -1], clean: [5, 0, 0]};
 // The page's own words for why Starbie won't do it now.
-const REFUSES = {busy: 'Starbie is busy. Try again in a moment.', flying: 'Starbie is still flying around!', exploding: 'Starbie just exploded!', ghost: "Starbie is a ghost right now. It'll be back within a minute.", ringing: 'Its alarm is ringing!'};
+const REFUSES = {busy: 'Starbie is busy. Try again in a moment.', flying: 'Starbie is still flying around!', exploding: 'Starbie just exploded!', ghost: "Starbie is a ghost right now. It'll be back within a minute.", ringing: 'Its alarm is ringing!', studying: "Starbie is studying right now. Don't distract it!", thirsty: 'Starbie wants a glass of water first.'};
 // For everything that only its owner may do.
 async function setUp(text) { try { await link.setup(text); return true; } catch (e) { $('status').textContent = e.message === 'pairing' ? "Pairing didn't work. Try again, and type the code from Starbie's screen." : "That didn't reach Starbie. Try again."; return false; } }
 async function send(text) { try { await link.send(text); } catch (e) { $('status').textContent = "That didn't reach Starbie. Try again."; } }
@@ -827,21 +862,21 @@ function refuse() {
 }
 function doAction(name) {
   if (act && act !== 'dizzy' && act !== 'nap') return;
-  const online = link && link.kind === 'online';
-  if (link && REFUSES[pet.mood] && (online || pet.mood !== 'ringing')) { refuse(); return; }
+  const online = link && link.kind === 'online', wasFull = pet.full >= 100;
+  if (link && REFUSES[pet.mood] && (online || !['ringing', 'thirsty'].includes(pet.mood))) { refuse(); return; }
   if (online && !cooldown()) return;
   if (link) {
     send(name); if (name === 'clean') { draw.poops = pet.life & 3; if (!draw.poops) return; }
     if ((name === 'play' && pet.life >> 2 & 1) || (name === 'feed' && online && pet.full >= 100)) return;  // It says no.
   } else if (performance.now() < practice.ghost) return;
-  else if (name === 'feed' && pet.full >= 100 && ++practice.stuffed >= 3) { practice.stuffed = 0; practice.ghost = performance.now() + 25000; pet.full = 30; start('blast'); show(); return; }
   else if (name === 'clean') { draw.poops = pet.life & 3; if (!draw.poops) { bubble = 'already clean!'; bubbleEnd = performance.now() + 3000; return; } pet.life = 0; pet.joy = clamp(pet.joy + 5, 0, 100); }
   else { const [a, b, c] = EFFECT[name]; pet.joy = clamp(pet.joy + a, 0, 100); pet.energy = clamp(pet.energy + b, 0, 100); pet.full = clamp(pet.full + c, 0, 100); }
+  if (!link && name === 'feed') { practice.before = practice.stuffed; if (wasFull) { practice.stuffed++; practice.fedAt = performance.now(); } }
   if (!link && name === 'feed' && !practice.poopAt) practice.poopAt = performance.now() + 20000 + Math.random() * 20000;
   start(name); show();
 }
-setInterval(() => { if (!link && practice.poopAt && performance.now() > practice.poopAt && !act && performance.now() > practice.ghost) { practice.poopAt = 0; pet.life = Math.min(3, (pet.life & 3) + 1); bubble = 'oops... i pooped'; bubbleEnd = performance.now() + 4000; } }, 1000);
-for (const button of document.querySelectorAll('[data-food]')) button.onclick = () => { if (!link) return; if (REFUSES[pet.mood]) { refuse(); return; } send('feed ' + button.dataset.food); };
+setInterval(() => { if (!act && practice.stuffed && performance.now() - practice.fedAt > 30000) { practice.stuffed--; practice.before = practice.stuffed; practice.fedAt = performance.now(); } if (!link && practice.poopAt && performance.now() > practice.poopAt && !act && performance.now() > practice.ghost) { practice.poopAt = 0; pet.life = Math.min(3, (pet.life & 3) + 1); bubble = 'oops... i pooped'; bubbleEnd = performance.now() + 4000; } }, 1000);
+for (const button of document.querySelectorAll('[data-food]')) button.onclick = () => { if (!link) return; if (REFUSES[pet.mood] && pet.mood !== 'thirsty') { refuse(); return; } send('feed ' + button.dataset.food); };
 for (const key of document.querySelectorAll('.key')) key.onclick = () => doAction(key.dataset.do);
 for (const button of document.querySelectorAll('[data-line]')) button.onclick = () => { if (link && !cooldown()) return; const line = button.dataset.line; if (link) send(line); bubble = LINES[line]; bubbleEnd = performance.now() + 5000; };
 for (const button of document.querySelectorAll('[data-react]')) button.onclick = () => { if (Date.now() - reactedAt < 300) return; reactedAt = Date.now(); if (online.socket && online.socket.readyState === 1) publish('react', button.dataset.react); else float(REACTIONS[button.dataset.react]); };
@@ -852,7 +887,29 @@ $('say').onsubmit = e => { e.preventDefault();
     if (link && !cooldown()) return; if (link) send('say ' + words); bubble = words; bubbleEnd = performance.now() + 8000; $('words').value = ''; return;
   } const words = $('words').value.trim(); if (!words) return; bubble = plain(words); bubbleEnd = performance.now() + 8000; if (link) send('say ' + words); $('words').value = ''; };
 $('startGame').onclick = () => { if (game.on && !game.over) { game.on = false; endGame(); } else startGame(); };
-$('screen').onpointermove = $('screen').onpointerdown = e => { if (!game.on || game.over) return; const box = e.target.getBoundingClientRect(), edge = parseFloat(e.target.style.paddingLeft) || 0; game.to = (e.clientX - box.left - edge) / (box.width - edge * 2) * 128; };
+// The screen is a touchscreen: your own Starbie understands every touch, and for
+// everybody else a tap on the pet pats it.
+const touchable = () => link && link.setup && link.seen && pet.focus !== undefined;
+function touchSpot(e) { const c = $('screen'), box = c.getBoundingClientRect(), edge = parseFloat(c.style.paddingLeft) || 0; return {x: clamp(Math.floor((e.clientX - box.left - edge) / (box.width - edge * 2) * 128), 0, 127), y: clamp(Math.floor((e.clientY - box.top) / box.height * 64), 0, 63)}; }
+function sendTouch(p, how) { touch.at = performance.now(); touch.x = p.x; touch.y = p.y; if (touchable()) setUp(`touch ${p.x} ${p.y} ${how}`); }
+$('screen').onpointerdown = e => {
+  const p = touchSpot(e); if (game.on) { if (!game.over) game.to = p.x; return; }
+  if (e.button) return; touch.down = {...p, now: p, when: performance.now()}; clearTimeout(touch.timer);
+  if (touchable()) { $('screen').setPointerCapture(e.pointerId); touch.timer = setTimeout(() => { if (touch.down && !touch.down.moved) { sendTouch(touch.down, 'hold'); touch.down = null; } }, 550); }
+};
+$('screen').onpointermove = e => {
+  const p = touchSpot(e), down = touch.down; if (game.on) { if (!game.over) game.to = p.x; return; }
+  if (!down) return; down.now = p; if (Math.hypot(p.x - down.x, p.y - down.y) > 7) down.moved = true;
+  if (down.moved && touchable() && performance.now() - touch.sent > 130) { touch.sent = performance.now(); sendTouch(p, 'drag'); }
+};
+$('screen').onpointerup = () => {
+  const down = touch.down; clearTimeout(touch.timer); touch.down = null; if (!down || game.on) return;
+  if (!touchable()) { if (!down.moved && down.y > 22) { sendTouch(down, ''); doAction('pet'); } return; }
+  if (!down.moved) sendTouch(down, 'tap');
+  else if (performance.now() - down.when < 700) sendTouch(down, `swipe ${down.now.x - down.x} ${down.now.y - down.y}`);
+};
+$('screen').onpointercancel = () => { clearTimeout(touch.timer); touch.down = null; };
+$('screen').oncontextmenu = e => e.preventDefault();
 onkeydown = onkeyup = e => { if (!game.on || game.over || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); game[e.key === 'ArrowLeft' ? 'left' : 'right'] = e.type === 'keydown'; };
 $('scoreForm').onsubmit = async e => { e.preventDefault();
   const name = $('player').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), score = Math.min(999, game.score);
