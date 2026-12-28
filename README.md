@@ -12,7 +12,7 @@ A star-shaped PCB pet you tilt, shake and feed, with an OLED face, a mood LED an
 
 <!-- VIDEO: YouTube demo link -->
 <!-- PHOTO: finished Starbie, front (hero photo) -->
-*Demo video and photos of the finished build coming soon.*
+*Demo video coming soon.*
 
 <img src="assets/render.png" alt="Starbie 3D render with all parts mounted" width="800" />
 
