@@ -197,7 +197,7 @@ Photos from the build so far. The full story, with timelapses, is in the [build 
   <i>And the back.</i>
 </div>
 
-> **Submitted without the DHT11.** The courier marked my parcel with the DHT11 and the 330 ohm resistors as delivered twice without ever bringing it, and it'll take at least another week to sort out. Forge closes on January 1st, so I'm submitting Starbie without it. The LED runs on 10k resistors for now, and the stats page shows `--` for temperature and humidity. I'll solder the DHT11 and the 330s as soon as the parcel actually arrives.
+> **Submitting without the DHT11.** So my parcel with the DHT11 and the 330 ohm resistors got marked as "delivered" by the courier. It never got delivered. And this is the second time it happened, the first order went the exact same way. Nobody called, nobody showed up, they just marked it and left. Sorting this out will take at least another week, and Forge closes on January 1st, so I'm not waiting anymore. The LED runs on 10k resistors for now (the 330s would be bright af anyway), and the stats page just shows `--` for temperature and humidity. As soon as the parcel actually shows up, I'll solder the DHT11 and the 330s.
 
 <!-- PHOTO: finished Starbie in hand, showing the mood LED -->
 
