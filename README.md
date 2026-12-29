@@ -25,7 +25,7 @@ A star-shaped PCB pet you tilt, shake and feed, with an OLED face, a mood LED an
 Starbie is a small digital pet built around the XIAO ESP32-C3. It lives on its own star-shaped PCB:
 
 - **MPU6050** for movement, so you steer the menu by tilting and play by shaking
-- **DHT11** for the room's temperature and humidity
+- **DHT11** for the room's temperature and humidity (not fitted yet, see below)
 - **0.96" OLED** for the pet, the menus and the stats
 - **RGB LED** that shows the pet's mood
 - **Two mechanical switches** (Gateron Milky Yellow Pro with Cherry-style keycaps) for input
@@ -187,8 +187,18 @@ Photos from the build so far. The full story, with timelapses, is in the [build 
   <i>The back. Not the prettiest, but it works.</i>
 </div>
 
-<!-- PHOTO: finished Starbie, front, switched on -->
-<!-- PHOTO: finished Starbie, back -->
+<div align="center">
+  <img src="assets/day6-front.jpg" alt="The finished Starbie board from the front" width="500" />
+  <br/>
+  <i>Finished, from the front.</i>
+  <br/><br/>
+  <img src="assets/day6-back.jpg" alt="The back of the finished Starbie board" width="500" />
+  <br/>
+  <i>And the back.</i>
+</div>
+
+> **Submitted without the DHT11.** The courier marked my parcel with the DHT11 and the 330 ohm resistors as delivered twice without ever bringing it, and it'll take at least another week to sort out. Forge closes on January 1st, so I'm submitting Starbie without it. The LED runs on 10k resistors for now, and the stats page shows `--` for temperature and humidity. I'll solder the DHT11 and the 330s as soon as the parcel actually arrives.
+
 <!-- PHOTO: finished Starbie in hand, showing the mood LED -->
 
 ## How to Use It
