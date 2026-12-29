@@ -27,7 +27,7 @@
 #include <esp_crt_bundle.h>
 #include <mqtt_client.h>
 
-const char *const STARBIE_VERSION = "2.7.1";  // The website compares this one with the newest.
+const char *const STARBIE_VERSION = "2.7.2";  // The website compares this one with the newest.
 
 // =========================== BEGINNER SETTINGS ===========================
 // Everything most builders will want to customize is in this one section.
@@ -180,11 +180,12 @@ const uint32_t EVENT_SOONEST_MS = 4UL * 60UL * 1000UL;  // UFO, butterfly or gif
 const uint32_t EVENT_LATEST_MS = 9UL * 60UL * 1000UL;
 
 // --- LED colours --------------------------------------------------------------
-// Green looks far brighter than red and blue, above all with big resistors. So it
-// gets less power, or every colour would look green. In percent, and you can change
-// it on the website.
+// Only one of the three colours is on at a time. Mixing them looked green with big
+// resistors, because green shines far brighter than red and blue. It also gets less
+// power for that reason. In percent, and you can change it on the website.
 const int GREEN_STRENGTH = 25;
-const uint16_t LED_WHITE_MS = 6000;  // It shows white while you are tuning it.
+const uint16_t LED_TUNE_MS = 4000;   // It shows green while you are changing that.
+const uint16_t LED_HAPPY_MS = 3000;  // A happy Starbie shows the next colour this often.
 const uint16_t LED_TEST_MS = 1500;   // The test shows red, green and blue, for this long each.
 
 // --- Focus, water and lasting moods ------------------------------------------
@@ -809,7 +810,7 @@ uint32_t focusEndsAt = 0;        // 0 means that nobody is focusing.
 uint32_t focusLength = 0;
 uint32_t focusMadUntil = 0;
 uint32_t ledTestAt = 0;          // 0 means no test.
-uint32_t ledWhiteUntil = 0;
+uint32_t ledTuneUntil = 0;
 int focusPickups = 0;
 bool thirsty = false;            // Asking you to drink something.
 uint32_t thirstySince = 0;
@@ -1006,6 +1007,21 @@ float rainbow(float position) {
   return constrain(fabsf(position * 6.0f - 3.0f) - 1.0f, 0.0f, 1.0f) * 255.0f;
 }
 
+// Switches everything off except the strongest of the three colours.
+void keepStrongest(float color[3]) {
+  int best = 0;
+  for (int i = 1; i < 3; i++) {
+    if (color[i] > color[best]) {
+      best = i;
+    }
+  }
+  for (int i = 0; i < 3; i++) {
+    if (i != best) {
+      color[i] = 0.0f;
+    }
+  }
+}
+
 void updateRgbLed() {
   if (ledTestAt != 0) {
     const uint32_t color = (millis() - ledTestAt) / LED_TEST_MS;
@@ -1015,8 +1031,8 @@ void updateRgbLed() {
     }
     ledTestAt = 0;
   }
-  if (millis() < ledWhiteUntil) {
-    setRgbLed(255, 255, 255);
+  if (millis() < ledTuneUntil) {
+    setRgbLed(0, 255, 0);
     return;
   }
   if (screenAsleep || !settings.moodLight) {
@@ -1027,7 +1043,7 @@ void updateRgbLed() {
 
   const uint32_t now = millis();
   const float breath = 0.65f + 0.35f * sinf(now / 900.0f);
-  float target[3] = {0.0f, 255.0f * breath, 0.0f};  // Green: happy
+  float target[3] = {0.0f, 255.0f * breath, 0.0f};
   if (ringing) {
     for (int i = 0; i < 3; i++) {
       ledColor[i] = target[i] = (now / 200) % 2 == 0 ? rainbow(now / 900.0f - i / 3.0f) : 0.0f;
@@ -1036,10 +1052,11 @@ void updateRgbLed() {
     target[0] = (now / 90) % 2 == 0 ? 255.0f : 30.0f;  // Alarm red, faster and faster
     target[1] = now - sceneStartedAt > BLAST_SWELL_MS ? target[0] * 0.5f : 0.0f;
   } else if (ghostUntil != 0) {
-    target[0] = target[1] = target[2] = 90.0f * breath;  // Ghostly white
+    target[1] = 0.0f;
+    target[2] = 90.0f * breath;  // Ghostly blue
   } else if (currentView == FOCUS_VIEW) {
     const bool mad = now < focusMadUntil;
-    target[0] = mad ? 255.0f : 0.0f;      // Calm teal, so that it doesn't distract you
+    target[0] = mad ? 255.0f : 0.0f;      // Calm green, so that it doesn't distract you
     target[1] = mad ? 0.0f : 60.0f * breath;
     target[2] = mad ? 0.0f : 50.0f * breath;
   } else if (thirsty || (sceneStartedAt != 0 && scene == DRINK_REACTION)) {
@@ -1057,16 +1074,16 @@ void updateRgbLed() {
       target[i] = rainbow(now / 1500.0f - i / 3.0f);
     }
   } else if (isNapping()) {
-    target[0] = 20.0f * breath;   // Dim purple night light
+    target[0] = 20.0f * breath;   // Dim blue night light
     target[1] = 0.0f;
     target[2] = 70.0f * breath;
   } else if (sceneStartedAt != 0 && scene == EAT_REACTION) {
-    target[0] = 255.0f;           // Orange: yum
+    target[0] = 255.0f;           // Red: yum
     target[1] = 90.0f;
   } else if (sceneStartedAt != 0 && scene == UFO_REACTION) {
-    target[2] = 200.0f * breath;  // Alien turquoise
+    target[2] = 200.0f * breath;  // Alien green
   } else if (sceneStartedAt != 0) {
-    target[0] = 255.0f;           // Pink: loved
+    target[0] = 255.0f;           // Red: loved
     target[1] = 40.0f;
     target[2] = 120.0f;
   } else if (now >= dizzyUntil && now < angryUntil) {
@@ -1076,8 +1093,8 @@ void updateRgbLed() {
     target[0] = 110.0f * breath;  // Sickly green
     target[1] = 150.0f * breath;
   } else if (pet.fullness <= 25) {
-    target[0] = 255.0f * breath;  // Yellow: hungry
-    target[1] = 160.0f * breath;
+    target[0] = (now / 500) % 2 == 0 ? 255.0f : 0.0f;  // Blinking red: hungry
+    target[1] = 0.0f;
   } else if (pet.energy <= 25) {
     target[1] = 0.0f;             // Blue: tired
     target[2] = 255.0f * breath;
@@ -1085,20 +1102,24 @@ void updateRgbLed() {
     target[0] = 255.0f * breath;  // Red: needs play
     target[1] = 0.0f;
   } else if (life.temper == GRUMPY_DAY) {
-    target[0] = 255.0f * breath;  // Orange: grumpy
-    target[1] = 70.0f * breath;
-  } else if (life.temper == CHEERFUL_DAY) {
-    target[0] = 255.0f * breath;  // Warm yellow: cheerful
-    target[1] = 200.0f * breath;
-    target[2] = 30.0f * breath;
+    target[0] = 120.0f * breath;  // Dim red: grumpy
+    target[1] = 0.0f;
+  } else {                        // Green, blue, red, one after the other: happy
+    const int color = (now / LED_HAPPY_MS) % 3;
+    target[0] = color == 2 ? 255.0f * breath : 0.0f;
+    target[1] = color == 0 ? 255.0f * breath : 0.0f;
+    target[2] = color == 1 ? 255.0f * breath : 0.0f;
   }
+  keepStrongest(target);
 
   const float blend = min(1.0f, frameMs / 150.0f);  // Fade between colours.
   for (int i = 0; i < 3; i++) {
     ledColor[i] += (target[i] - ledColor[i]) * blend;
   }
   const float dim = isNight() && !ringing ? 0.35f : 1.0f;  // Don't light up the bedroom.
-  setRgbLed(ledColor[0] * dim, ledColor[1] * dim, ledColor[2] * dim);
+  float shown[3] = {ledColor[0] * dim, ledColor[1] * dim, ledColor[2] * dim};
+  keepStrongest(shown);
+  setRgbLed(shown[0], shown[1], shown[2]);
 }
 
 // Starbie talks to the motion sensor directly instead of using a library.
@@ -3768,13 +3789,13 @@ void runCommand(char *command, bool trusted) {
       settings.green = constrain(atoi(command + 6), 2, 100);
       saveSettings();
       ledTestAt = 0;
-      ledWhiteUntil = millis() + LED_WHITE_MS;
+      ledTuneUntil = millis() + LED_TUNE_MS;
     }
     return;
   }
   if (strcmp(command, "ledtest") == 0) {
     if (trusted) {
-      ledWhiteUntil = 0;
+      ledTuneUntil = 0;
       ledTestAt = max(1UL, static_cast<unsigned long>(millis()));
     }
     return;
@@ -5868,6 +5889,9 @@ void setup() {
   updatePhoneRadio();
   WiFi.setHostname(BLE_NAME);  // The name that a router or phone hotspot shows.
   xTaskCreate(netTask, "net", 10240, nullptr, 1, nullptr);
+  if (settings.moodLight) {
+    ledTestAt = max(1UL, static_cast<unsigned long>(millis()));  // Show that all three colours work.
+  }
 }
 
 // millis() starts again from 0 after 49 days. Forget every "until" time then, or

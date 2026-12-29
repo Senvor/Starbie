@@ -307,19 +307,20 @@ Nice things happen too: a UFO borrows it, a butterfly comes by, or a gift lands.
 
 ### Mood LED
 
-The firmware checks the stats in this order and shows the first one that matches:
+Only one colour is on at a time. The firmware checks the stats in this order and shows the first one that matches:
 
 | Colour | Condition | Meaning |
 |---|---|---|
-| Yellow | Fullness is 25 or below | Hungry |
+| Dim green | It's sick | Needs medicine |
+| Blinking red | Fullness is 25 or below | Hungry |
 | Blue | Energy is 25 or below | Tired |
 | Red | Joy is 25 or below | Needs play |
-| Sickly green | It's sick | Needs medicine |
-| Green | None of the above (all three stats are above 25) | Happy |
+| Dim red | It's a grumpy day | Grumpy |
+| Green, blue and red, taking turns | None of the above | Happy |
 
-On a grumpy day the happy green turns orange, and on a cheerful day warm yellow. The colours breathe slowly and fade into each other. The LED also joins in: orange while eating, pink while being petted, dim purple while napping, flashing red while angry, teal while you focus, blue when it's time to drink, and a rainbow while playing, tumbling or levelling up.
+The LED also joins in: red while eating or being petted, dim blue while napping, flashing red while angry, green while you focus, blue when it's time to drink, and all three quickly in turn while playing, tumbling or levelling up.
 
-**Everything looks green?** Green shines much brighter than red and blue, above all with resistors bigger than 330Ω. The firmware already gives it only 25% power. To tune it, open Settings on the remote page and move **Green in the light** until Starbie's light looks white. **Test colours** shows red, green and blue one after the other, to find a leg with a bad joint.
+**When Starbie starts, it shows red, green and blue one after the other.** If one stays dark, check the solder joint and resistor of that leg. **Test colours** in the remote page's settings does the same. Green shines much brighter than the other two, so it only gets 25% power, and you can change that there too.
 
 ### Stats screen
 
