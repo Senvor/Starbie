@@ -193,3 +193,19 @@ The new version passed all the tests on the PC, but I still have to try it on th
 <img src="assets/day5-new-screens.webp" alt="Six new screens: a swollen Starbie, the explosion, an angry Starbie, focus mode, the water reminder and a dream" width="700" />
 
 The code is pretty much done now. I'm just waiting for the 330 ohm resistors and the DHT11, and then Starbie is finally finished.
+
+### Day 6 (Starbie Is Done, Almost)
+
+**30m**
+
+The Robu parcel with the 330 ohm resistors and the DHT11 got marked as delivered again, without ever reaching me. That's the second time now. Forge closes on January 1st, so I stopped waiting.
+
+I soldered the RGB LED with 10k resistors instead. They let a lot less current through, so the LED is dimmer, but honestly the 330s would have been way too bright anyway. It looks good like this.
+
+<img src="assets/day6-front.jpg" alt="The finished Starbie board from the front, with the OLED, both switches, the XIAO ESP32-C3, the MPU-6050 and the RGB LED" width="600" />
+
+<img src="assets/day6-back.jpg" alt="The back of the finished Starbie board" width="600" />
+
+I'm submitting Starbie without the DHT11. Its spot (U1) is still empty, so the stats page shows -- for temperature and humidity. Everything else works: the pet, the motion, the buttons, the website and the visitor page.
+
+When the parcel finally shows up, I'll solder the DHT11 and swap the LED back to 330 ohm.
