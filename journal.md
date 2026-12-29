@@ -202,9 +202,9 @@ So the Robu parcel with the 330 ohm resistors and the DHT11 got marked as "deliv
 
 I soldered the RGB LED with 10k resistors instead. They let a lot less current through, so the LED is dimmer, but honestly the 330s would have been bright af anyway. It looks good like this.
 
-<img src="assets/day6-front.jpg" alt="The finished Starbie board from the front, with the OLED, both switches, the XIAO ESP32-C3, the MPU-6050 and the RGB LED" width="600" />
+<img src="assets/day6-front.webp" alt="The finished Starbie board from the front, with the OLED, both switches, the XIAO ESP32-C3, the MPU-6050 and the RGB LED" width="600" />
 
-<img src="assets/day6-back.jpg" alt="The back of the finished Starbie board" width="600" />
+<img src="assets/day6-back.webp" alt="The back of the finished Starbie board" width="600" />
 
 I'm submitting Starbie without the DHT11. Its spot (U1) is still empty, so the stats page shows -- for temperature and humidity. Everything else works: the pet, the motion, the buttons, the website and the visitor page.
 

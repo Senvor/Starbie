@@ -188,11 +188,11 @@ Photos from the build so far. The full story, with timelapses, is in the [build 
 </div>
 
 <div align="center">
-  <img src="assets/day6-front.jpg" alt="The finished Starbie board from the front" width="500" />
+  <img src="assets/day6-front.webp" alt="The finished Starbie board from the front" width="500" />
   <br/>
   <i>Finished, from the front.</i>
   <br/><br/>
-  <img src="assets/day6-back.jpg" alt="The back of the finished Starbie board" width="500" />
+  <img src="assets/day6-back.webp" alt="The back of the finished Starbie board" width="500" />
   <br/>
   <i>And the back.</i>
 </div>
