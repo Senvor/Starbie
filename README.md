@@ -250,9 +250,9 @@ If the ball moves the wrong way, change `SWAP_MPU_AXES`, `MENU_X_DIRECTION` or `
 
 ### Tilt and shake
 
-**Tilt** it about 30 degrees and Starbie slides off its feet and rolls to whichever side is down, then stands up when you hold it level. A toy ball rolls around too, bouncing off the walls and off Starbie.
+**Tilt** it about 20 degrees and Starbie slides off its feet and rolls to whichever side is down, then stands up when you hold it level. A toy ball rolls around too, bouncing off the walls and off Starbie.
 
-**Shake** it on the pet screen (a real to and fro, not the knock of putting it down) for +5 joy, −2 energy and −1 fullness, with a 0.65 second cooldown. It also wakes a sleeping pet. Starbie goes flying, bounces off the walls, counts its bonks and ends up dizzy. The `PHYSICS_` settings at the top of `Starbie.ino` change how wild it gets.
+**Shake** it on the pet screen for +5 joy, −2 energy and −1 fullness, with a 0.65 second cooldown. A napping Starbie needs a real shake to and fro to wake up, so you can put it down in peace. Starbie goes flying, bounces off the walls, counts its bonks and ends up dizzy. The `PHYSICS_` settings at the top of `Starbie.ino` change how wild it gets.
 
 Stats are saved to flash after every action and shake. They only drain over time if you turn NEEDS on in the settings.
 
@@ -317,7 +317,9 @@ The firmware checks the stats in this order and shows the first one that matches
 | Sickly green | It's sick | Needs medicine |
 | Green | None of the above (all three stats are above 25) | Happy |
 
-The colours breathe slowly and fade into each other. The LED also joins in: orange while eating, pink while being petted, dim purple while napping, flashing red while angry, teal while you focus, blue when it's time to drink, and a rainbow while playing, tumbling or levelling up.
+On a grumpy day the happy green turns orange, and on a cheerful day warm yellow. The colours breathe slowly and fade into each other. The LED also joins in: orange while eating, pink while being petted, dim purple while napping, flashing red while angry, teal while you focus, blue when it's time to drink, and a rainbow while playing, tumbling or levelling up.
+
+**Everything looks green?** Green shines much brighter than red and blue, above all with resistors bigger than 330Ω. The firmware already gives it only 25% power. To tune it, open Settings on the remote page and move **Green in the light** until Starbie's light looks white. **Test colours** shows red, green and blue one after the other, to find a leg with a bad joint.
 
 ### Stats screen
 

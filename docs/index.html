@@ -255,6 +255,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px}
     <label>Screen brightness<select data-set="bright"><option value="0">Low</option><option value="1">Medium</option><option value="2">Brightest</option></select></label>
     <label>Screen turns off after<select data-set="sleep"><option value="0">Never</option><option value="1">1 minute</option><option value="2">5 minutes</option></select></label>
     <label class="tick"><input type="checkbox" data-set="light"> Mood light</label>
+    <div class="time"><label for="green">Green in the light</label><div class="pair"><input id="green" type="range" min="2" max="100"><button class="plain" id="ledTest" type="button">Test colours</button></div><p class="level" id="greenStatus">Starbie's light turns white while you move this. Slide until it really looks white.</p></div>
     <label class="tick"><input type="checkbox" data-set="needs"> Gets hungry, tired and bored over time</label>
     <div id="birthday"><label for="month">Your birthday, for a little party</label><div class="pair"><select id="month" aria-label="Month"></select><select id="day" aria-label="Day"></select></div></div>
   </fieldset>
@@ -566,7 +567,7 @@ let hatAt = 0, newest = '';
 if (!petId) fetch('install/files.json?t=' + Date.now()).then(answer => answer.json()).then(info => { if (info.wifiSize && /^\d+\.\d+\.\d+$/.test(info.version)) { newest = info.version; show(); } }).catch(() => {});
 const isNewer = (a, b) => { const x = a.split('.'), y = b.split('.'); for (let i = 0; i < 3; i++) if (+x[i] !== +y[i]) return +x[i] > +y[i]; return false; };
 const clock = minutes => String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
-let waterAt = 0;  // Your own choice stays until Starbie has it too.
+let greenAt = 0, waterAt = 0;  // Your own choice stays until Starbie has it too.
 function showNew(own, known) {
   const knowsLife = pet.badges !== undefined; $('foods').hidden = !(own && knowsLife); for (const key of document.querySelectorAll('[data-do=clean]')) key.disabled = !!link && !knowsLife;
   badgeItems.forEach((item, i) => item.classList.toggle('got', !!(pet.badges >> i & 1))); $('badgeCount').textContent = !own ? '' : knowsLife ? `You have ${badgeItems.filter(item => item.className).length} of ${BADGES.length}.` : 'Your Starbie needs the newest code for this. Use "Install on a board" at the top.';
@@ -580,6 +581,7 @@ function showNew(own, known) {
   const mayFocus = mayChange && pet.focus !== undefined; for (const id of ['focusMinutes', 'focusOff', 'water']) $(id).disabled = !mayFocus;
   $('focus').querySelector('.main').disabled = !mayFocus; $('focusOff').hidden = !(mayFocus && pet.focus); $('touchHint').hidden = !mayFocus; document.documentElement.classList.toggle('touch', !!mayFocus);
   $('focusStatus').textContent = mayFocus && pet.focus ? `${Math.floor(pet.focus / 60)}:${String(pet.focus % 60).padStart(2, '0')} left` : known && !mayFocus ? old : '';
+  const mayTune = mayChange && pet.green !== undefined; $('green').disabled = $('ledTest').disabled = !mayTune; if (mayTune && Date.now() - greenAt > 2500 && document.activeElement !== $('green')) $('green').value = pet.green;
   if (mayFocus && Date.now() - waterAt > 2500 && document.activeElement !== $('water')) $('water').value = pet.water;
   $('waterStatus').textContent = mayFocus && pet.water ? `Glasses today: ${pet.glasses}` : '';
   $('timerOff').hidden = !(mayChange && pet.timer); $('timerStatus').textContent = can && pet.timer ? `${Math.floor(pet.timer / 60)}:${String(pet.timer % 60).padStart(2, '0')} left` : '';
@@ -598,6 +600,8 @@ $('alarmOff').onclick = () => { pet.alarm = -1; alarmTouched = false; setUp('ala
 $('timer').onsubmit = e => { e.preventDefault(); const minutes = Math.round(+$('timerMinutes').value); if (minutes > 0) { pet.timer = minutes * 60; setUp('timer ' + minutes); show(); } };
 $('focus').onsubmit = e => { e.preventDefault(); const minutes = clamp(Math.round(+$('focusMinutes').value), 0, 180); if (minutes > 0) { pet.focus = minutes * 60; setUp('focus ' + minutes); show(); } };
 $('focusOff').onclick = () => { pet.focus = 0; setUp('focus 0'); show(); };
+$('green').onchange = e => { greenAt = Date.now(); pet.green = +e.target.value; setUp('green ' + pet.green); };
+$('ledTest').onclick = () => { setUp('ledtest'); $('greenStatus').textContent = 'It lights up red, green, then blue. If one stays dark, check the solder joint and resistor of that leg.'; };
 $('water').onchange = e => { waterAt = Date.now(); pet.water = +e.target.value; setUp('water ' + pet.water); show(); };
 $('timerOff').onclick = () => { pet.timer = 0; setUp('timer 0'); show(); };
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -631,7 +635,7 @@ const encode = text => new TextEncoder().encode(text);
 function gotState(text) { try { const s = JSON.parse(text); if (typeof s.joy === 'number') { pet = {...pet, ...s}; if (link) link.seen = Date.now(); show(); } else if (link) link.problem = 'Empty status: ' + text.slice(0, 30); } catch (e) { if (link) link.problem = `Broken status, ${text.length} letters, ends with ${text.slice(-12)}`; /* half a message: the next one is complete */ } }
 function linked(newLink) {
   if (link) clearInterval(link.timer);
-  link = newLink; link.seen = 0; real.at = 0; pet.screen = 0; delete pet.moves; delete pet.sleep; delete pet.ver; delete pet.focus; pet.teaching = 0; visitorMode(false); $('join').hidden = true; $('disconnect').hidden = false; document.documentElement.classList.add('linked');
+  link = newLink; link.seen = 0; real.at = 0; pet.screen = 0; delete pet.moves; delete pet.sleep; delete pet.ver; delete pet.focus; delete pet.green; pet.teaching = 0; visitorMode(false); $('join').hidden = true; $('disconnect').hidden = false; document.documentElement.classList.add('linked');
   $('status').textContent = link.kind === 'usb' ? 'Connected by USB' : 'Connected by Bluetooth';
   $('wifiFields').disabled = !link.setup; if (!link.setup) $('wifiStatus').textContent = 'Your Starbie needs the newest code to do this over Bluetooth. Use USB, or "Install on a board" at the top.';
   const mine = link; link.timer = setInterval(() => mine.poll().catch(e => { mine.problem = e.message; }), 1000);
@@ -642,7 +646,7 @@ function linked(newLink) {
   setTimeout(check, 6000);
 }
 function unlinked(message) {
-  if (!link) return; if (link.updating) message = UPDATING; clearInterval(link.timer); link = null; delete pet.ver; delete pet.focus; $('offer').hidden = true; $('join').hidden = false; $('press').hidden = true; $('disconnect').hidden = true; document.documentElement.classList.remove('linked');
+  if (!link) return; if (link.updating) message = UPDATING; clearInterval(link.timer); link = null; delete pet.ver; delete pet.focus; delete pet.green; $('offer').hidden = true; $('join').hidden = false; $('press').hidden = true; $('disconnect').hidden = true; document.documentElement.classList.remove('linked');
   $('wifiFields').disabled = true; $('wifiStatus').textContent = 'Connect by Bluetooth or USB to set this up.'; $('status').textContent = message;
   if (online.live) meetOnline();
 }

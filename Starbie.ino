@@ -27,7 +27,7 @@
 #include <esp_crt_bundle.h>
 #include <mqtt_client.h>
 
-const char *const STARBIE_VERSION = "2.7.0";  // The website compares this one with the newest.
+const char *const STARBIE_VERSION = "2.7.1";  // The website compares this one with the newest.
 
 // =========================== BEGINNER SETTINGS ===========================
 // Everything most builders will want to customize is in this one section.
@@ -112,7 +112,7 @@ const uint8_t SCREEN_ROTATION = 2;
 // A small dead zone makes the ball rest in the center until the board is tilted.
 const float MENU_CENTER_DEADZONE = 0.8f;
 const float SHAKE_THRESHOLD = 7.0f;
-const int SHAKE_SWINGS = 4;               // A real shake goes to and fro. One knock doesn't count.
+const int NAP_SHAKE_SWINGS = 4;           // A nap only ends with a real shake, to and fro.
 const uint16_t SHAKE_SWING_MS = 400;      // The longest time between two swings.
 const uint16_t JUST_WOKEN_MS = 1500;      // Then moving Starbie does nothing yet.
 
@@ -178,6 +178,14 @@ const uint32_t POOP_SOONEST_MS = 40000;
 const uint32_t POOP_LATEST_MS = 90000;
 const uint32_t EVENT_SOONEST_MS = 4UL * 60UL * 1000UL;  // UFO, butterfly or gift.
 const uint32_t EVENT_LATEST_MS = 9UL * 60UL * 1000UL;
+
+// --- LED colours --------------------------------------------------------------
+// Green looks far brighter than red and blue, above all with big resistors. So it
+// gets less power, or every colour would look green. In percent, and you can change
+// it on the website.
+const int GREEN_STRENGTH = 25;
+const uint16_t LED_WHITE_MS = 6000;  // It shows white while you are tuning it.
+const uint16_t LED_TEST_MS = 1500;   // The test shows red, green and blue, for this long each.
 
 // --- Focus, water and lasting moods ------------------------------------------
 const int FOCUS_MINUTES = 25;        // When you start it on Starbie itself.
@@ -305,9 +313,8 @@ const float PHYSICS_STRENGTH = 55.0f;     // Bigger makes every shake wilder.
 const float PHYSICS_FLOOR_PULL = 3.0f;    // Lets it land when the board is flat.
 const float PHYSICS_BOUNCE = 0.72f;       // 0 is a sandbag, 1 is a rubber ball.
 const float PHYSICS_MAX_SPEED = 420.0f;   // Pixels per second.
-const uint16_t TIP_OVER_MS = 400;         // ...for this long.
-const float TIP_OVER_TILT = 4.5f;         // Tilt this far and Starbie slides off its feet.
-const float STAND_UP_TILT = 3.0f;         // Closer to level than this, it stands up again.
+const float TIP_OVER_TILT = 3.2f;         // Tilt this far and Starbie slides off its feet.
+const float STAND_UP_TILT = 2.0f;         // Closer to level than this, it stands up again.
 const uint16_t TUMBLE_MIN_MS = 1200;      // Keeps tumbling at least this long after a shake.
 const uint16_t LEVEL_BEFORE_STANDING_MS = 350;
 const uint16_t BONK_COMBO_MS = 2500;      // The bonk counter restarts after this pause.
@@ -566,6 +573,7 @@ struct Settings {
   int birthday;      // Month * 100 + day, or 0.
   int alarmMinute;   // Minutes after midnight, or -1.
   int waterMinutes;  // Between two reminders, or 0.
+  int green;         // Strength of the green light, in percent.
 };
 
 // What has to survive when the power goes off, besides the stats.
@@ -739,7 +747,7 @@ Spark sparks[SPARK_COUNT];
 int nextSpark = 0;
 
 // MAX, 5 min, no needs, light, phone, not online, no hat, not shared, no birthday, no alarm, water
-Settings settings = {2, 2, 0, 1, 1, 0, 0, 0, 0, -1, WATER_MINUTES};
+Settings settings = {2, 2, 0, 1, 1, 0, 0, 0, 0, -1, WATER_MINUTES, GREEN_STRENGTH};
 int selectedSetting = 0;
 int xp = 0;
 int bestScore = 0;
@@ -800,6 +808,8 @@ bool funMenu = false;            // ...or what you get by holding Button 1.
 uint32_t focusEndsAt = 0;        // 0 means that nobody is focusing.
 uint32_t focusLength = 0;
 uint32_t focusMadUntil = 0;
+uint32_t ledTestAt = 0;          // 0 means no test.
+uint32_t ledWhiteUntil = 0;
 int focusPickups = 0;
 bool thirsty = false;            // Asking you to drink something.
 uint32_t thirstySince = 0;
@@ -889,6 +899,7 @@ void loadPet() {
   settings.birthday = constrain(static_cast<int>(preferences.getInt("bday", 0)), 0, 1231);
   settings.alarmMinute = constrain(static_cast<int>(preferences.getInt("alarm", -1)), -1, 1439);
   settings.waterMinutes = constrain(static_cast<int>(preferences.getInt("water", WATER_MINUTES)), 0, 600);
+  settings.green = constrain(static_cast<int>(preferences.getInt("green", GREEN_STRENGTH)), 2, 100);
   takeOffHat();
   if (preferences.getBytes("life", &life, sizeof(life)) != sizeof(life)) {
     memset(&life, 0, sizeof(life));
@@ -925,6 +936,7 @@ void saveSettings() {
   preferences.putInt("bday", settings.birthday);
   preferences.putInt("alarm", settings.alarmMinute);
   preferences.putInt("water", settings.waterMinutes);
+  preferences.putInt("green", settings.green);
 }
 
 void applyBrightness() {
@@ -984,7 +996,7 @@ ButtonEvent readButton(ButtonState &button) {
 // 255 is OFF. That is why every value is turned around here.
 void setRgbLed(float red, float green, float blue) {
   analogWrite(LED_RED_PIN, 255 - static_cast<int>(red));
-  analogWrite(LED_GREEN_PIN, 255 - static_cast<int>(green));
+  analogWrite(LED_GREEN_PIN, 255 - static_cast<int>(green * settings.green / 100.0f + 0.5f));
   analogWrite(LED_BLUE_PIN, 255 - static_cast<int>(blue));
 }
 
@@ -995,6 +1007,18 @@ float rainbow(float position) {
 }
 
 void updateRgbLed() {
+  if (ledTestAt != 0) {
+    const uint32_t color = (millis() - ledTestAt) / LED_TEST_MS;
+    if (color < 3) {
+      setRgbLed(color == 0 ? 255 : 0, color == 1 ? 255 : 0, color == 2 ? 255 : 0);
+      return;
+    }
+    ledTestAt = 0;
+  }
+  if (millis() < ledWhiteUntil) {
+    setRgbLed(255, 255, 255);
+    return;
+  }
   if (screenAsleep || !settings.moodLight) {
     ledColor[0] = ledColor[1] = ledColor[2] = 0.0f;
     setRgbLed(0, 0, 0);
@@ -1060,6 +1084,13 @@ void updateRgbLed() {
   } else if (pet.joy <= 25) {
     target[0] = 255.0f * breath;  // Red: needs play
     target[1] = 0.0f;
+  } else if (life.temper == GRUMPY_DAY) {
+    target[0] = 255.0f * breath;  // Orange: grumpy
+    target[1] = 70.0f * breath;
+  } else if (life.temper == CHEERFUL_DAY) {
+    target[0] = 255.0f * breath;  // Warm yellow: cheerful
+    target[1] = 200.0f * breath;
+    target[2] = 30.0f * breath;
   }
 
   const float blend = min(1.0f, frameMs / 150.0f);  // Fade between colours.
@@ -1828,12 +1859,8 @@ void updateTumble() {
   const float sideways = fabsf(pullX());
   if (!tumbling) {
     // Tilting the board far enough makes a standing Starbie slide or fall.
-    static uint32_t standingAt = 0;  // The last moment that it stood well.
-    if (!mpuFound || isNapping() || sceneStartedAt != 0 || now - wokeUpAt < JUST_WOKEN_MS ||
-        (sideways <= TIP_OVER_TILT && pullY() >= -1.0f)) {
-      standingAt = now;
-    } else if (now - standingAt >= TIP_OVER_MS) {
-      standingAt = now;
+    if (mpuFound && !isNapping() && sceneStartedAt == 0 && now - wokeUpAt >= JUST_WOKEN_MS &&
+        (sideways > TIP_OVER_TILT || pullY() < -1.0f)) {
       startTumble(false);
     }
     return;
@@ -1954,6 +1981,7 @@ void shakePet() {
   if (!canAct()) {
     return;
   }
+  const bool flying = tumbling;  // One long shake counts once.
   startTumble(true);
   if (lastShakeAt - firstShakeAt > ANGRY_SHAKES_MS) {
     firstShakeAt = lastShakeAt;
@@ -1961,7 +1989,7 @@ void shakePet() {
   }
   if (wasNapping) {
     annoy("i was SLEEPING!!");
-  } else if (++shakeCount >= ANGRY_SHAKES) {
+  } else if (!flying && ++shakeCount >= ANGRY_SHAKES) {
     annoy("STOP SHAKING ME!!");
   }
   changePet(SHAKE_JOY_CHANGE, SHAKE_ENERGY_CHANGE, SHAKE_FULLNESS_CHANGE);
@@ -1977,7 +2005,7 @@ void checkForShake() {
                                 accelerationY * accelerationY +
                                 accelerationZ * accelerationZ);
   const uint32_t now = millis();
-  // Putting Starbie down gives one short knock. A shake keeps going.
+  // One knock is enough to play, but putting a napping Starbie down must not wake it.
   static int swings = 0;
   static uint32_t lastSwingAt = 0;
   static bool wasStrong = false;
@@ -1990,7 +2018,7 @@ void checkForShake() {
     lastSwingAt = now;
   }
   wasStrong = strong;
-  if (swings >= SHAKE_SWINGS && now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
+  if (swings >= (isNapping() ? NAP_SHAKE_SWINGS : 1) && now - lastShakeAt >= SHAKE_COOLDOWN_MS) {
     swings = 0;
     if (ringing) {
       ringing = NOT_RINGING;  // A shake only switches the alarm off.
@@ -3505,7 +3533,7 @@ String stateAsJson() {
            "\"moves\":%d,\"learning\":%d,\"teaching\":%d,\"sleep\":%d,"
            "\"free\":%d,\"error\":%d,\"ver\":\"%s\",\"stage\":%d,\"hat\":%d,"
            "\"share\":%d,\"bday\":%d,\"alarm\":%d,\"timer\":%d,\"life\":%d,\"badges\":%lu,"
-           "\"focus\":%d,\"water\":%d,\"glasses\":%d}",
+           "\"focus\":%d,\"water\":%d,\"glasses\":%d,\"green\":%d}",
            pet.joy, pet.energy, pet.fullness, petLevel(), xp % XP_PER_LEVEL, XP_PER_LEVEL,
            bestScore, moodName(), settings.brightness, settings.needs, settings.moodLight,
            static_cast<int>(netStatus), static_cast<int>(outsideSky),
@@ -3516,7 +3544,7 @@ String stateAsJson() {
            STARBIE_VERSION, petStage(), settings.hat, settings.share, settings.birthday,
            settings.alarmMinute, timerSecondsLeft(), lifeAsNumber(),
            static_cast<unsigned long>(life.badges), focusSecondsLeft(), settings.waterMinutes,
-           life.glasses);
+           life.glasses, settings.green);
   return String(text);
 }
 
@@ -3732,6 +3760,22 @@ void runCommand(char *command, bool trusted) {
       settings.waterMinutes = constrain(atoi(command + 6), 0, 600);
       lastWaterAt = millis();
       saveSettings();
+    }
+    return;
+  }
+  if (strncmp(command, "green ", 6) == 0) {
+    if (trusted) {
+      settings.green = constrain(atoi(command + 6), 2, 100);
+      saveSettings();
+      ledTestAt = 0;
+      ledWhiteUntil = millis() + LED_WHITE_MS;
+    }
+    return;
+  }
+  if (strcmp(command, "ledtest") == 0) {
+    if (trusted) {
+      ledWhiteUntil = 0;
+      ledTestAt = max(1UL, static_cast<unsigned long>(millis()));
     }
     return;
   }
