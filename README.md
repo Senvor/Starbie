@@ -174,25 +174,25 @@ Open [starbie.senvor.dev](https://starbie.senvor.dev) and connect by USB or Blue
 Photos from the build so far. The full story, with timelapses, is in the [build journal](journal.md).
 
 <div align="center">
-  <img src="assets/pcb-arrived.jpg" alt="Starbie PCB with the XIAO ESP32-C3, MPU-6050 and LED fitted on pin headers" width="500" />
+  <img src="assets/cutout/pcb-arrived.webp" alt="Starbie PCB with the XIAO ESP32-C3, MPU-6050 and LED fitted on pin headers" width="500" />
   <br/>
   <i>The PCBs arrived.</i>
   <br/><br/>
-  <img src="assets/day2-soldered-oled.jpg" alt="Soldered OLED" width="500" />
+  <img src="assets/cutout/soldered-oled.webp" alt="Soldered OLED" width="500" />
   <br/>
   <i>The OLED, after a whole fight with a blocked hole.</i>
   <br/><br/>
-  <img src="assets/day2-back.webp" alt="The back of the Starbie PCB" width="500" />
+  <img src="assets/cutout/day2-back.webp" alt="The back of the Starbie PCB" width="500" />
   <br/>
   <i>The back. Not the prettiest, but it works.</i>
 </div>
 
 <div align="center">
-  <img src="assets/day6-front.webp" alt="The finished Starbie board from the front" width="500" />
+  <img src="assets/cutout/finished-front.webp" alt="The finished Starbie board from the front, switched on" width="500" />
   <br/>
   <i>Finished, from the front.</i>
   <br/><br/>
-  <img src="assets/day6-back.webp" alt="The back of the finished Starbie board" width="500" />
+  <img src="assets/cutout/finished-back.webp" alt="The back of the finished Starbie board" width="500" />
   <br/>
   <i>And the back.</i>
 </div>
