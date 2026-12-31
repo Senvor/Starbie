@@ -209,3 +209,11 @@ I soldered the RGB LED with 10k resistors instead. They let a lot less current t
 I'm submitting Starbie without the DHT11. Its spot (U1) is still empty, so the stats page shows -- for temperature and humidity. Everything else works: the pet, the motion, the buttons, the website and the visitor page.
 
 When the parcel finally shows up, I'll solder the DHT11 and swap the LED back to 330 ohm.
+
+### Day 7 (Parts Delayed)
+
+**2h**
+
+So, the DHT11 and the resistors haven't arrived yet, so I'm sticking with the 10k resistors and submitting the project without them due to a delivery issue (the delivery driver marked my order as delivered without actually dropping it off, and it's currently being investigated). I also shot and edited the demo clips, which took me a while since it was pretty difficult.
+
+<img src="assets/day7.webp" alt="Starbie powered on from the front, with the RGB LED lit" width="600" />
