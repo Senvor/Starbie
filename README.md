@@ -10,9 +10,10 @@ A star-shaped PCB pet you tilt, shake and feed, with an OLED face, a mood LED an
 
 **[Play with mine](https://starbie.senvor.dev/?pet=f1c981a7)** · **[Remote](https://starbie.senvor.dev/)** · **[Install](https://starbie.senvor.dev/install/)** · **[About](https://senvor.dev/projects/starbie/)** · **[Build journal](journal.md)**
 
-<!-- VIDEO: YouTube demo link -->
 <!-- PHOTO: finished Starbie, front (hero photo) -->
-*Demo video coming soon.*
+[![Starbie demo video](https://img.youtube.com/vi/NgeroMCW-Pw/maxresdefault.jpg)](https://youtu.be/NgeroMCW-Pw)
+
+[Watch the demo on YouTube](https://youtu.be/NgeroMCW-Pw)
 
 <img src="assets/render.png" alt="Starbie 3D render with all parts mounted" width="800" />
 
